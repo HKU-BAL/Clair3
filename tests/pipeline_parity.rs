@@ -375,6 +375,9 @@ reads.add(read)
 restored = module.deserialize([module.serialize(reads)])
 variants = [(variant.position, variant.allele, variant.quality) for variant in next(iter(restored))]
 assert variants == [(100, 1, 30), (200, 0, 40)], variants
+native = namespace["native_readselection"]
+original = namespace["_original_readselection"]
+assert native(restored, 90) == original(restored, 90)
 "#;
     let status = std::process::Command::new("python3")
         .arg("-c")

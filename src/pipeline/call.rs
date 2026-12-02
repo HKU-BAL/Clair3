@@ -54,7 +54,11 @@ pub(crate) fn inference_job(job: InferenceJob, model: &Model) -> Result<Vec<VcfR
             .ok()
             .and_then(|value| value.parse::<usize>().ok())
             .filter(|size| *size > 0)
-            .unwrap_or(crate::config::FULL_ALIGNMENT_PREDICT_BATCH_SIZE),
+            .unwrap_or(if model.var_store.device() == Device::Mps {
+                crate::config::MPS_FULL_ALIGNMENT_PREDICT_BATCH_SIZE
+            } else {
+                crate::config::FULL_ALIGNMENT_PREDICT_BATCH_SIZE
+            }),
     };
     tch::no_grad(|| match job {
         InferenceJob::Pileup(batch, options) => call_tensor_batch(

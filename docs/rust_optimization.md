@@ -322,6 +322,45 @@ The final supplied HG002 workflow completed in **60.89 seconds** with CUDA. This
 
 All 33,824 phased GT/PS fields match the original exactly. The residual full-alignment differences are at `chr20:1352240` and `chr20:16576770`, where genotypes or ref/alt representation cross decision thresholds while QUAL/GQ remain very close. Original Python also differs at these sites across CPU platforms. This is not exact original-Python parity, and no claim is made that every residual per-record difference has been eliminated. No production model algorithm or third-party DP solver was changed for this validation.
 
+### Exact-output CUDA optimization follow-up
+
+A subsequent matched before/after run used the same hash-verified HG002 chr20 inputs, supplied checkpoints, RTX 4090, and eight requested pipeline threads. The unchanged CUDA baseline took **60.61 seconds** and the optimized default CUDA path took **47.22 seconds**, a **1.284x speedup** or **22.1% runtime reduction**. The requested threefold speedup was **not achieved**. This comparison is against the pre-change CUDA implementation, not the original-Python platform references above.
+
+The accepted changes are:
+
+- Independent intermediate phase blocks use four times the requested worker count when at least that many logical CPUs are available. On the 128-CPU server and 32-CPU macOS host, `--threads 8` therefore selects 32 phasing workers. Other stages retain `--threads`. `CLAIR3_PHASE_THREADS` provides an explicit positive-integer override. The upstream WhatsHap package and DP solver are unchanged.
+- The first-party native read-selection adapter constructs position indexes and per-variant read lists directly from the C++ `ReadSet`, eliminating the Python loop over every variant in every read while preserving insertion order and selection tie behavior. Read-selection time decreased from 5.5 seconds to 3.8 seconds in the final pipeline.
+- Read-name deduplication during non-Illumina full-alignment tensor construction uses a hash set. It does not iterate over the set or alter candidate or read order.
+- `CLAIR3_PROFILE=1` reports cumulative pipeline-stage and per-job tensor/inference timings.
+
+The final pipeline completed pileup in 19.16 seconds, intermediate phasing in 20.40 seconds, and full alignment in 5.01 seconds, compared with 18.44, 34.31, and 5.10 seconds in the baseline. Intermediate phasing used 32 workers and reduced DP solving from 20.7 to 8.2 seconds. Direct 16-, 32-, and 64-worker phasing probes took 24.71, 22.88, and 22.61 seconds, respectively, showing diminishing returns beyond 32 workers. All these probes preserved all 33,824 phased records exactly.
+
+The final pipeline had **zero ordered-record differences** in all 135,180 pileup, 40,493 full-alignment, 94,560 merged, and 33,824 phased records relative to the pre-change CUDA baseline. Existing original-Python/platform differences documented above are not claimed to be resolved.
+
+Rejected experiments were removed rather than retained as hidden defaults: larger full-alignment CUDA batches (100 through 1600) did not improve throughput; multiple concurrent CUDA model workers did not improve aggregate throughput; pinned host transfers were slower; cuDNN autotuning changed a variant call and was slower end to end; convolution/batch-normalization fusion changed QUAL fields; the two-phase CPU pileup scheduler and shared eight-thread pileup inference did not reduce pipeline time; compacting read records slowed tensor construction; one-region tensor-worker scaling did not apply to this five-job workload; and the experimental Linux native LSTM took 729 ms versus 399 ms for LibTorch on the same 200-sample probe. Numerical tolerances were not weakened for any trial. No third-party tool source was modified.
+
+Final verification passed formatting, Clippy with warnings denied, the native all-target release suite, and the explicit macOS selector serialization/native-selection regression using the official PyTorch 2.13 and WhatsHap 2.8 packages. The complete CUDA-enabled all-target release suite, including CUDA model goldens and training tests, passed with `--test-threads=1`. The training test that encountered a transient HDF5 file-lock error in the parallel harness also passed when executed individually. Documented ignored/external-data tests remain excluded from the executed counts. Candidate BED files, captured alignment spans, and phase-region definitions were also compared with the baseline; only output-directory strings in the generated full-alignment file list differed.
+
+### Cross-backend optimization: MPS and CPU
+
+Fresh matched runs on the supplied HG002 chr20 workload evaluated the other backends against their own current baselines, rather than against CUDA output. The accepted shared changes apply the independent-phase-worker multiplier to MPS and CPU as well as CUDA and use four BAM decoder threads for alignment-span capture on all backends. End-to-end CUDA timing varies with host workload; its output comparisons remained exact with four-thread decoding.
+
+| Backend | Baseline | Optimized | Speedup | Runtime reduction |
+| --- | ---: | ---: | ---: | ---: |
+| macOS MPS | 38.55 s | 26.30 s | 1.466x | 31.8% |
+| macOS CPU | 40.71 s | 31.32 s | 1.300x | 23.1% |
+| Linux x86_64 CPU | 90.11 s | 66.81 s | 1.349x | 25.9% |
+
+On Linux, an additional resource-tuned run with `--threads 32` and `CLAIR3_CPU_INFERENCE_WORKERS=16` completed in 57.73 seconds (1.561x) with exact outputs; `--threads 32` without the inference-worker override completed in 60.08 seconds (1.500x). These are optional resource configurations, not changes to the default worker policy. Two MPS inference workers did not materially improve full-alignment time and were not made the default.
+
+The direct span-decoding comparison produced byte-identical output at every tested worker count: 11.64 seconds at one thread, 6.32 seconds at two, and 3.04 seconds at four. The decoder change does not modify reads or phase-region definitions. In the final macOS pipelines, independent-block phasing used 32 workers and reduced DP solving from 14.9 seconds to 6.0 seconds. The native read-selection index, upstream WhatsHap package, and DP solver were not changed.
+
+The macOS comparisons had zero differences in all 135,180 pileup, 40,493 full-alignment, 94,572 merged, and 33,824 phased records relative to each backend's own baseline. The Linux comparisons likewise had zero differences in all 135,180 pileup, 40,493 full-alignment, 94,559 merged, and 33,824 phased records. These exact comparisons do not imply that different numerical backends produce identical outputs to each other.
+
+The explicit MPS model-golden test continues to report `pileup_ont` maximum absolute difference `0.001552194356918335`, above its `0.001` tolerance. This is the same pre-existing backend/environment difference previously reproduced on the pre-change commit; it is not caused by these optimizations. The tolerance was not relaxed and the test was not removed. The exact MPS pipeline before/after comparison is therefore reported separately rather than claiming that every MPS model golden passes.
+
+Linux ARM64 compilation, formatting, Clippy, the serial all-target suite, and the real HiFi demo pipeline completed successfully with unmodified upstream packages. The demo had 845 pileup and 267 phased records exactly matching the fixture. Its 251 full-alignment and 567 merged records had the same keys, alleles, and genotypes, with one QUAL difference of 0.01 at `chr20:273372`. A direct comparison between the optimized implementation and unmodified `HEAD` on the same ARM64 inputs was exactly equal for all four record sets, so the older fixture's rounding difference is not an optimization regression. The serial native all-target suite and the isolated HDF5 training test also passed; the latter had a transient file-lock failure only in the parallel harness.
+
 Historically, in an earlier macOS test environment, the strict `official_lstm_layers_match` assertion checked the official ONT pileup model and found an LSTM2 difference of `0.053098708391189575`, with first-timestep difference `0.0008534938097000122`. It also reproduced at the earlier `f1d2e6b` milestone and was not a result of the range-counting or dependency-cleanup changes. This historical failure is not the final macOS result: the assertion passes in the current official PyTorch 2.13 environment, and the complete unfiltered suite passed. It was not removed or skipped.
 
 A direct comparison with `CLAIR3_NATIVE_LSTM=0` on the supplied HiFi benchmark showed that the LSTM backend affects results: 51 pileup QUAL values changed (maximum absolute difference 0.01), one GQ value changed, and downstream full-alignment/merged outputs had 22 genotype differences and altered representations. Although the historical failing fixture was ONT-specific, this comparison confirms that LSTM numerical differences can be consequential. The assertion remains in place rather than being deleted to hide numerical differences.

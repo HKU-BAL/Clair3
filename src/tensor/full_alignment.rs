@@ -1845,7 +1845,7 @@ pub fn create_full_alignment(
     reader.set_reference(reference.path())?;
     reader.fetch((region.contig.as_bytes(), region.start, region.end))?;
     let mut records = reader.records();
-    let mut read_names = BTreeSet::new();
+    let mut read_names = std::collections::HashSet::new();
     let mut next_index = 0;
     let mut pending = Vec::new();
     let mut next_record = None;

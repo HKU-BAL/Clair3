@@ -251,3 +251,39 @@ fn model_checkpoint_path_is_used() {
         );
     }
 }
+
+#[test]
+#[ignore = "CUDA batch-throughput diagnostic"]
+fn cuda_batch_throughput_probe() {
+    if !tch::Cuda::is_available() {
+        eprintln!("SKIP cuda_batch_throughput_probe: CUDA is unavailable");
+        return;
+    }
+    let model = Model::new(
+        ModelKind::FullAlignment,
+        Device::Cuda(0),
+        Some(8),
+        true,
+        Some(&root().join("target/test-data/models/hifi/full_alignment.pt")),
+    )
+    .unwrap();
+    let input = tensor(root().join("tests/fixtures/models/npy/full_hifi_input.npy"));
+    let expected = tensor(root().join("tests/fixtures/models/npy/full_hifi_cuda.npy"));
+    for size in [100, 200, 400, 800, 1600] {
+        let input = input.repeat([size, 1, 1, 1]).to_device(Device::Cuda(0));
+        let expected = expected.repeat([size, 1]);
+        for _ in 0..2 {
+            let _ = model.forward(&input, false).to_device(Device::Cpu);
+        }
+        let started = std::time::Instant::now();
+        for _ in 0..5 {
+            let actual = model.forward(&input, false).to_device(Device::Cpu);
+            let difference = (actual - &expected).abs().max().double_value(&[]);
+            assert!(difference <= 0.001, "batch {size}: difference {difference}");
+        }
+        eprintln!(
+            "CUDA batch {size}: {:.3} ms/iteration",
+            started.elapsed().as_secs_f64() * 1000.0 / 5.0
+        );
+    }
+}

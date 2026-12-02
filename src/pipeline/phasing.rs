@@ -79,7 +79,19 @@ pub fn capture_alignment_spans(
     contig: &str,
     output: &Path,
 ) -> Result<()> {
+    capture_alignment_spans_with_threads(bam, reference, contig, output, 4)
+}
+
+pub(crate) fn capture_alignment_spans_with_threads(
+    bam: &Path,
+    reference: &Path,
+    contig: &str,
+    output: &Path,
+    threads: usize,
+) -> Result<()> {
+    let started = std::time::Instant::now();
     let mut reader = IndexedReader::from_path(bam)?;
+    reader.set_threads(threads)?;
     reader.set_reference(reference)?;
     reader.fetch(contig.as_bytes())?;
     let mut writer = BufWriter::new(fs::File::create(output)?);
@@ -92,6 +104,12 @@ pub fn capture_alignment_spans(
         writeln!(writer, "{}\t{}", record.pos(), record.cigar().end_pos())?;
     }
     writer.flush()?;
+    if std::env::var_os("CLAIR3_PROFILE").is_some() {
+        eprintln!(
+            "alignment spans {contig} (threads {threads}): {:.3}s",
+            started.elapsed().as_secs_f64()
+        );
+    }
     Ok(())
 }
 
@@ -143,6 +161,11 @@ fn whatshap_python(executable: &str) -> String {
 
 #[allow(clippy::const_is_empty)]
 pub fn parallel_phase_command(whatshap: &str, threads: usize, regions: Option<&Path>) -> Command {
+    let threads = std::env::var("CLAIR3_PHASE_THREADS")
+        .ok()
+        .and_then(|value| value.parse::<usize>().ok())
+        .filter(|threads| *threads > 0)
+        .unwrap_or(threads.max(1));
     let mut command = Command::new(whatshap_python(whatshap));
     command
         .arg("-c")
@@ -205,6 +228,37 @@ mod tests {
         let expected = scan_phase_regions(&bam, "chrToy", &positions).unwrap();
         let actual = phase_regions_from_files(&positions, &[path]).unwrap();
         assert_eq!(actual, expected);
+    }
+
+    #[test]
+    #[ignore = "BAM span decoding benchmark"]
+    fn span_decoding_benchmark() {
+        let (Some(bam), Some(reference)) = (
+            std::env::var_os("CLAIR3_BENCHMARK_BAM"),
+            std::env::var_os("CLAIR3_BENCHMARK_REFERENCE"),
+        ) else {
+            eprintln!("SKIP span_decoding_benchmark: benchmark BAM/reference not supplied");
+            return;
+        };
+        let (bam, reference) = (PathBuf::from(bam), PathBuf::from(reference));
+        let directory = tempfile::tempdir().unwrap();
+        let mut expected = None;
+        for threads in [1, 2, 4] {
+            let path = directory.path().join(format!("{threads}.spans"));
+            let started = std::time::Instant::now();
+            capture_alignment_spans_with_threads(&bam, &reference, "chr20", &path, threads)
+                .unwrap();
+            let bytes = fs::read(path).unwrap();
+            if let Some(expected) = &expected {
+                assert_eq!(&bytes, expected);
+            } else {
+                expected = Some(bytes);
+            }
+            eprintln!(
+                "span decoding threads {threads}: {:.3}s",
+                started.elapsed().as_secs_f64()
+            );
+        }
     }
 
     #[test]

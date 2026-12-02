@@ -98,6 +98,8 @@ LongPhase can be built with `make longphase` using an OpenMP-capable compiler. A
 
 CPU is the default backend. With `--device=mps` or `--device=cuda:N`, full-alignment inference runs in dedicated GPU workers, with each model created and used in the same thread. Pileup remains on CPU to preserve candidate selection, and tensor generation remains parallel on CPU. GPU execution is optional; no GPU-specific runtime is needed for the default CPU pipeline. Supported CPU builds reuse cached NNPACK kernels and spatially batch eight independent samples for supported 3x3 full-alignment convolutions. Small batches, other layers, and unsupported systems use ordinary LibTorch inference. BAM decoding uses bounded background thread pools. GPU numerical behavior is platform-dependent; see the [CUDA validation and measured output differences](rust_optimization.md#cuda-validation-on-an-nvidia-rtx-4090) before using it as a parity reference.
 
+For pipelines using the default intermediate WhatsHap phasing, independent phase blocks use four times the `--threads` worker count when at least that many logical CPUs are available. Other stages retain the requested `--threads` count. Set `CLAIR3_PHASE_THREADS` to a positive integer to choose the intermediate phasing worker count explicitly. Capturing alignment spans for these independent regions uses four BAM decoder threads on CPU, MPS, and CUDA. The native read-selection adapter and WhatsHap's installed package use the same selection and phasing decisions; the upstream package and DP solver are not patched. Set `CLAIR3_PROFILE=1` to print cumulative pipeline-stage and per-job tensor/inference timings without changing calls.
+
 For an opt-in CUDA model-parity check on an NVIDIA host, run:
 
 ```bash

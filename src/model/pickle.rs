@@ -544,8 +544,10 @@ fn values<const N: usize>(
         )
     }
     Ok(bytes
-        .chunks_exact(N)
-        .map(|chunk| convert(chunk.try_into().unwrap()))
+        .as_chunks::<N>()
+        .0
+        .iter()
+        .map(|chunk| convert(*chunk))
         .collect())
 }
 
@@ -564,8 +566,10 @@ fn tensor_from_spec(
                 bail!("invalid float64 storage size")
             }
             let doubles: Vec<f64> = bytes
-                .chunks_exact(8)
-                .map(|chunk| f64::from_le_bytes(chunk.try_into().unwrap()))
+                .as_chunks::<8>()
+                .0
+                .iter()
+                .map(|chunk| f64::from_le_bytes(*chunk))
                 .collect();
             Tensor::from_slice(&doubles)
         }
@@ -574,8 +578,10 @@ fn tensor_from_spec(
                 bail!("invalid int64 storage size")
             }
             let values: Vec<i64> = bytes
-                .chunks_exact(8)
-                .map(|chunk| i64::from_le_bytes(chunk.try_into().unwrap()))
+                .as_chunks::<8>()
+                .0
+                .iter()
+                .map(|chunk| i64::from_le_bytes(*chunk))
                 .collect();
             Tensor::from_slice(&values)
         }
@@ -584,8 +590,10 @@ fn tensor_from_spec(
                 bail!("invalid int32 storage size")
             }
             let values: Vec<i32> = bytes
-                .chunks_exact(4)
-                .map(|chunk| i32::from_le_bytes(chunk.try_into().unwrap()))
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .map(|chunk| i32::from_le_bytes(*chunk))
                 .collect();
             Tensor::from_slice(&values)
         }
@@ -594,8 +602,10 @@ fn tensor_from_spec(
                 bail!("invalid int16 storage size")
             }
             let values: Vec<i16> = bytes
-                .chunks_exact(2)
-                .map(|chunk| i16::from_le_bytes(chunk.try_into().unwrap()))
+                .as_chunks::<2>()
+                .0
+                .iter()
+                .map(|chunk| i16::from_le_bytes(*chunk))
                 .collect();
             Tensor::from_slice(&values)
         }
@@ -624,8 +634,10 @@ fn tensor_from_spec(
                 bail!("invalid float16 storage size")
             }
             let values: Vec<f16> = bytes
-                .chunks_exact(2)
-                .map(|chunk| f16::from_le_bytes(chunk.try_into().unwrap()))
+                .as_chunks::<2>()
+                .0
+                .iter()
+                .map(|chunk| f16::from_le_bytes(*chunk))
                 .collect();
             Tensor::from_slice(&values)
         }
@@ -634,8 +646,10 @@ fn tensor_from_spec(
                 bail!("invalid bfloat16 storage size")
             }
             let values: Vec<f32> = bytes
-                .chunks_exact(2)
-                .map(|chunk| bf16::from_le_bytes(chunk.try_into().unwrap()).to_f32())
+                .as_chunks::<2>()
+                .0
+                .iter()
+                .map(|chunk| bf16::from_le_bytes(*chunk).to_f32())
                 .collect();
             Tensor::from_slice(&values).to_kind(Kind::BFloat16)
         }

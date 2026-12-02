@@ -2,6 +2,7 @@
 #include <Python.h>
 
 #include <algorithm>
+#include <memory>
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
@@ -119,7 +120,7 @@ public:
 
 struct NativeIndex {
 	std::unordered_map<int, long> positions;
-	std::vector<PyObject*> readers;
+	std::vector<std::vector<int>> readers;
 	std::vector<Score> scores;
 };
 
@@ -233,6 +234,10 @@ static void add_index(PyObject* set, int index) {
 	Py_DECREF(value);
 }
 
+static void update_indices(PyObject* set, const std::vector<int>& indices) {
+	for (int index : indices) add_index(set, index);
+}
+
 static void discard_index(PyObject* set, int index) {
 	PyObject* value = check(PyLong_FromLong(index));
 	check(PySet_Discard(set, value));
@@ -287,7 +292,7 @@ static Slice select_slice(ReadSet* reads, Coverage& coverages, int max_coverage,
 			PyObject* updates = check(PySet_New(nullptr));
 			for (int position : new_positions) {
 				covered.insert(position);
-				update_set(updates, indices.readers[index_of(indices, position)]);
+				update_indices(updates, indices.readers[index_of(indices, position)]);
 			}
 			PyObject* difference = check(PyObject_CallMethod(updates, "difference", "O", selected));
 			PyObject* iterator = check(PyObject_GetIter(difference));
@@ -314,26 +319,26 @@ static Slice select_slice(ReadSet* reads, Coverage& coverages, int max_coverage,
 	return {selected, violating};
 }
 
-static PyObject* select_reads(ReadSet* reads, int max_coverage, PyObject* positions,
-	PyObject* indices, PyObject* variant_to_reads) {
+static PyObject* select_reads(ReadSet* reads, int max_coverage) {
 	NativeIndex native;
-	Py_ssize_t offset = 0;
-	PyObject* key;
-	PyObject* value;
-	while (PyDict_Next(indices, &offset, &key, &value)) {
-		long position = PyLong_AsLong(key);
-		long index = PyLong_AsLong(value);
-		native.positions[position] = index;
-		if (static_cast<size_t>(index) >= native.readers.size()) {
-			native.readers.resize(index + 1, nullptr);
+	std::unique_ptr<std::vector<unsigned int>> positions(reads->get_positions());
+	native.readers.resize(positions->size());
+	for (size_t index = 0; index < positions->size(); ++index) {
+		native.positions[(*positions)[index]] = index;
+	}
+	for (size_t index = 0; index < reads->size(); ++index) {
+		Read* read = reads->get(index);
+		for (int variant = 0; variant < read->getVariantCount(); ++variant) {
+			long position = index_of(native, read->getPosition(variant));
+			if (position < 0) throw std::out_of_range("read position is absent from the index");
+			native.readers[position].push_back(index);
 		}
-		native.readers[index] = check(PyDict_GetItemWithError(variant_to_reads, value));
 	}
 	native.scores.reserve(reads->size());
 	for (size_t index = 0; index < reads->size(); ++index) {
 		native.scores.push_back(read_score(reads, index, native));
 	}
-	Coverage coverages(PyObject_Length(positions));
+	Coverage coverages(native.readers.size());
 	PyObject* selected = check(PySet_New(nullptr));
 	PyObject* range = check(PyObject_CallFunction((PyObject*)&PyRange_Type, "i", static_cast<int>(reads->size())));
 	PyObject* undecided = check(PySet_New(range));
@@ -390,11 +395,8 @@ static PyObject* select_reads(ReadSet* reads, int max_coverage, PyObject* positi
 static PyObject* select(PyObject*, PyObject* args) {
 	try {
 		PyObject* readset_object;
-		PyObject* positions;
-		PyObject* indices;
-		PyObject* variant_to_reads;
 		int max_coverage;
-		if (!PyArg_ParseTuple(args, "OiOOO", &readset_object, &max_coverage, &positions, &indices, &variant_to_reads)) {
+		if (!PyArg_ParseTuple(args, "Oi", &readset_object, &max_coverage)) {
 			return nullptr;
 		}
 		PyObject* core = check(PyImport_ImportModule("whatshap.core"));
@@ -408,7 +410,7 @@ static PyObject* select(PyObject*, PyObject* args) {
 			ReadSet* thisptr;
 		};
 		ReadSet* reads = reinterpret_cast<PythonReadSet*>(readset_object)->thisptr;
-		return select_reads(reads, max_coverage, positions, indices, variant_to_reads);
+		return select_reads(reads, max_coverage);
 	} catch (PythonError) {
 		return nullptr;
 	} catch (const std::exception& error) {

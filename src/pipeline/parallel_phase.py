@@ -48,7 +48,7 @@ from whatshap.__main__ import main
 from whatshap.cli import open_readset_reader, phase
 from whatshap.core import NumericSampleIds, Pedigree, PedigreeDPTable, Read, ReadSet
 from whatshap.graph import ComponentFinder
-from whatshap.readselect import _construct_indexes, readselection as _original_readselection
+from whatshap.readselect import readselection as _original_readselection
 
 
 load_optimized_selector()
@@ -57,8 +57,7 @@ load_optimized_selector()
 def native_readselection(readset, max_coverage, preferred_source_ids=None, bridging=True):
     if _native_readselection is None or preferred_source_ids or not bridging:
         return _original_readselection(readset, max_coverage, preferred_source_ids, bridging)
-    positions, indices, variant_to_reads, _ = _construct_indexes(readset, preferred_source_ids)
-    return _native_readselection(readset, max_coverage, positions, indices, variant_to_reads)
+    return _native_readselection(readset, max_coverage)
 
 
 logger = logging.getLogger(__name__)

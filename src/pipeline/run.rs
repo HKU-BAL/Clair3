@@ -756,8 +756,17 @@ fn phase_bams(
                     )?;
                 }
                 region_writer.flush()?;
+                let scaled_threads = options.threads.saturating_mul(4);
+                let available_threads = std::thread::available_parallelism()
+                    .map(|threads| threads.get())
+                    .unwrap_or(options.threads);
+                let phase_threads = if available_threads >= scaled_threads {
+                    scaled_threads
+                } else {
+                    options.threads
+                };
                 phaser =
-                    parallel_phase_command(&options.whatshap, options.threads, Some(&region_path));
+                    parallel_phase_command(&options.whatshap, phase_threads, Some(&region_path));
             }
             execute(
                 phaser
@@ -860,6 +869,15 @@ pub fn validate_dwell_tags(bam: &Path, reference: &Path) -> Result<()> {
 }
 
 pub fn run_pipeline(options: &RunOptions) -> Result<()> {
+    let profile_started = std::time::Instant::now();
+    let profile = |stage: &str| {
+        if std::env::var_os("CLAIR3_PROFILE").is_some() {
+            eprintln!(
+                "pipeline {stage}: {:.3}s",
+                profile_started.elapsed().as_secs_f64()
+            );
+        }
+    };
     if options.threads == 0 {
         bail!("threads must be positive");
     }
@@ -906,6 +924,7 @@ pub fn run_pipeline(options: &RunOptions) -> Result<()> {
     };
     let reference = Reference::open(&options.reference)?;
     let contigs = prepare_contigs(&reference, &options.bam, options)?;
+    profile("contigs prepared");
     fs::create_dir_all(&options.output)?;
     let tmp = options.output.join("tmp");
     let split_beds = tmp.join("split_beds");
@@ -1026,11 +1045,12 @@ pub fn run_pipeline(options: &RunOptions) -> Result<()> {
             .then(|| {
                 scope.spawn(|| -> Result<()> {
                     for contig in &contigs {
-                        crate::pipeline::phasing::capture_alignment_spans(
+                        crate::pipeline::phasing::capture_alignment_spans_with_threads(
                             &options.bam,
                             &reference_path,
                             contig,
                             &phase_vcf.join(format!("{contig}.spans")),
+                            4,
                         )?;
                     }
                     Ok(())
@@ -1072,6 +1092,7 @@ pub fn run_pipeline(options: &RunOptions) -> Result<()> {
         options,
         false,
     )?;
+    profile("pileup complete");
     if options.pileup_only {
         let filtered = merge_records(
             &pileup,
@@ -1109,6 +1130,7 @@ pub fn run_pipeline(options: &RunOptions) -> Result<()> {
         phasing_proportion,
         var_pct_full,
     )?;
+    profile("phasing complete");
     let (variant_cutoff, reference_cutoff) = full_quality(
         &pileup,
         var_pct_full,
@@ -1173,6 +1195,7 @@ pub fn run_pipeline(options: &RunOptions) -> Result<()> {
     } else {
         execute_call_jobs(&full_jobs, options.threads.max(1), false)?
     };
+    profile("full alignment complete");
     for (config, output) in full_jobs.iter().zip(full_outputs) {
         write_vcf(
             config.output.as_deref().unwrap(),
@@ -1296,6 +1319,7 @@ pub fn run_pipeline(options: &RunOptions) -> Result<()> {
         options,
         false,
     )?;
+    profile("merge complete");
     if options.gvcf {
         sort_records(&mut merged_gvcf, &contigs);
         write_output_vcf(
@@ -1387,6 +1411,7 @@ pub fn run_pipeline(options: &RunOptions) -> Result<()> {
             )?;
         }
     }
+    profile("final phasing complete");
     if options.remove_intermediate_dir {
         fs::remove_dir_all(tmp)?;
     }
