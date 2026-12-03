@@ -10,6 +10,10 @@ The final implementation uses pristine third-party sources and the installed ups
 
 The experimental 30-second CPU target was canceled before completion. The best measured runtime with the former custom DP changes was 42.62 seconds. The current implementation retains only the four optimizations above; its benchmark is reported separately below.
 
+Two further groups of pipeline-level optimizations were accepted later, again without touching the upstream DP solver or any third-party source. The first scales independent phase-block workers to the available logical CPUs instead of the requested `--threads` count, with an explicit `CLAIR3_PHASE_THREADS` override, and moves the read-selection index construction into the first-party C++ adapter so that no per-variant Python loop remains. The second decodes alignment spans with four HTSlib worker threads and deduplicates read names with a hash set. `CLAIR3_PROFILE=1` reports cumulative pipeline-stage and per-job tensor and inference timings without changing any call.
+
+The delivered configuration is the one measured in the December 2026 campaign: 31.32 s on macOS CPU, 26.30 s on macOS MPS, 66.81 s on Linux x86_64 CPU, and 47.22 s on CUDA. Every number in this report comes from one of two clearly separated measurement campaigns; absolute values must not be compared across campaigns, and only within-campaign before/after comparisons are valid. Both campaigns used the same command, the same supplied inputs, and the same host; no calling-path optimisation was made between them, so the difference in absolute runtime reflects measurement conditions rather than a code change.
+
 ## Upstream main synchronization
 
 The branch integrates upstream `main` through commit `7974945` without restoring the removed Python/C runtime as the default pipeline. Native ports include `--gender` and `--par_regions_bed` for sex-chromosome-aware calling, global-haploid precedence, female Y-contig exclusion, and deletion-breakpoint clipped-read exclusion from full-alignment reference DP/AD/AF metadata. The tensor AF channel retains the original depth, matching upstream. Existing native training readers already use `[position-1, position)` for BED filtering, so the upstream training-only off-by-one patch does not require a calling change.
@@ -31,6 +35,10 @@ Actual multi-GPU training then passed on a separate host with three RTX 3090 GPU
 The ignored machine-local production-model test was removed as redundant: committed `full_ont`, `full_hifi`, `full_ilmn`, `full_dwell`, and `full_v500` input/output goldens already cover those native models. A small real TensorFlow 2.20 checkpoint now tests dense restoration and exact transposition without an external TensorFlow installation. GPU opt-in tests and optional checkpoint tests report named skips when not configured; required committed fixtures fail rather than silently passing when absent.
 
 ## Benchmark
+
+Two measurement campaigns are reported. They used the same command, the same supplied inputs, and the same macOS host, and they are kept apart deliberately: only comparisons within a campaign are valid, because the absolute runtime of the host varies with background load.
+
+### Campaign 1 — performance attribution
 
 The following command was used for the original Python implementation and the Rust implementation on the supplied HG002 Revio chr20 data with eight requested threads:
 
@@ -56,7 +64,22 @@ The output directory was changed between runs to preserve the results. Timing is
 | Pristine dependency baseline without restored phasing optimizations | 191.09 s | Stock WhatsHap 2.8; phasing 160.7 s, including 113.8 s in its DP solver |
 | Final four phasing optimizations with the upstream DP solver | 72.01 s | Phasing 29.2 s, including 20.6 s in the original DP solver |
 
-The final implementation is the last configuration. Restoring the four pipeline-level optimizations reduced the pristine dependency baseline by 62.3% without changing the DP implementation. The final run used 384.01 seconds of user CPU, 20.42 seconds of system CPU, and 3.93 GB peak resident memory. The 42.62-second historical result included DP solver changes and is not the deliverable.
+The final implementation of this campaign is the last configuration. Restoring the four pipeline-level optimizations reduced the pristine dependency baseline by 62.3% without changing the DP implementation. The final run used 384.01 seconds of user CPU, 20.42 seconds of system CPU, and 3.93 GB peak resident memory. The 42.62-second historical result included DP solver changes and is not the deliverable.
+
+### Campaign 2 — cross-backend optimisation of the delivered implementation
+
+Campaign 2 re-measured the implementation that was current after the upstream `main` integration, on every validated backend, before and after the December 2026 optimisation group. Each backend was compared against its own pre-change baseline on the same host with the same inputs and the same eight requested threads. Every output comparison was exact: 135,180 pileup, 40,493 full-alignment, 94,559 to 94,572 merged and 33,824 phased records were unchanged in every case.
+
+| Backend | Baseline | Optimized | Speedup | Runtime reduction |
+| --- | ---: | ---: | ---: | ---: |
+| macOS MPS | 38.55 s | 26.30 s | 1.466x | 31.8% |
+| macOS CPU | 40.71 s | 31.32 s | 1.300x | 23.1% |
+| Linux x86_64 CPU | 90.11 s | 66.81 s | 1.349x | 25.9% |
+| CUDA (RTX 4090) | 60.61 s | 47.22 s | 1.284x | 22.1% |
+
+No calling-path optimisation was made between the two campaigns: the intervening commits changed the calling path only for correctness, for the upstream feature integration and for cleanups. The difference in absolute runtime between the 72.01-second campaign-1 configuration and the campaign-2 baseline is therefore a property of the measurement conditions, not of the code. The Linux x86_64 row was measured natively on the remote Linux x86_64 server that also hosts the CUDA device, in the CPU container image. An additional Linux run with `--threads 32` and `CLAIR3_CPU_INFERENCE_WORKERS=16` completed in 57.73 seconds with exact outputs; `--threads 32` alone completed in 60.08 seconds. These are optional resource configurations, not changes to the default worker policy.
+
+The stage profile of the macOS CPU baseline was: pileup complete at 12.079 s, intermediate phasing complete at 32.413 s, full alignment complete at 40.146 s, merge complete at 40.570 s. The optimized run reduced the intermediate phase-block DP solving from 20.7 s to 8.2 s on CUDA and from 14.9 s to 6.0 s on macOS by using 32 independent phase workers, and reduced read-selection time from 5.5 s to 3.8 s.
 
 ## Final output verification
 
@@ -115,6 +138,8 @@ Two test-only corrections were needed. Nine `.macos.npy` model goldens were gene
 - Schedule independent connected phase blocks in forked workers, largest first, and merge haplotypes in genomic order. Each block calls the installed upstream `PedigreeDPTable`; no solver source or cost calculation is changed.
 - Capture alignment spans while pileup calling proceeds, partition BAM reads across workers, and use native Rust/HTSlib allele loading with exact-match shortcuts, bounded edit-distance workspaces, and compatible supplementary-read merging.
 - Use the first-party C++ read selector with unmodified upstream headers and the installed WhatsHap 2.8 core. Preserve the original 15× selection and priority-queue behavior.
+- Build the read-selection position indexes and per-variant read lists inside the first-party C++ adapter, removing the per-variant Python loop over every read while preserving insertion order, read selection, and tie-breaking behaviour.
+- Scale the independent phase-block workers to the available logical CPUs instead of the requested `--threads` count, with `CLAIR3_PHASE_THREADS` as an explicit positive-integer override. The upstream WhatsHap package and its DP solver are untouched.
 - Load the official core to resolve selector symbols; do not substitute a bundled `whatshap.core`. Accelerated behavior is limited to the tested 2.8 API/ABI, with stock behavior for other versions.
 
 ### Parallel CPU inference
@@ -124,6 +149,7 @@ Two test-only corrections were needed. Nine `.macos.npy` model goldens were gene
 - Split full-alignment tensor generation from inference, using four tensor workers and eight inference workers with unchanged 100-record batches.
 - Added scheduler tests covering job identity, batch boundaries, and record order.
 - Used four full-alignment BAM decoder threads and ordered read preparation.
+- Decode alignment spans with four HTSlib worker threads on every backend, and deduplicate read names with a hash set that does not iterate over the set or alter candidate or read order.
 
 ### Native model kernels
 
@@ -162,6 +188,7 @@ These are historical measurements from the optimization process, not claims that
 | `f1d2e6b` | Direct full-alignment GEMM convolution | 51.72 s |
 | `fdcac30` | Cache-windowed CIGAR walking | 44.62 s |
 | `02311b1` | Range-counted reference matches | 42.62 s; clean confirmation 43.19 s |
+| `183c183` | Independent phase-worker scaling, native read-selection index, four-thread span decoding, hash-based read-name deduplication | macOS CPU 40.71 s to 31.32 s; macOS MPS 38.55 s to 26.30 s; Linux x86_64 CPU 90.11 s to 66.81 s; CUDA 60.61 s to 47.22 s; all outputs exact |
 
 Each accepted end-to-end improvement greater than 10% was committed with implementation, benchmark, and validation details. Later commits below 10% were also documented individually. The 30-second target was not reached and was explicitly canceled; no result is presented as meeting it.
 
@@ -343,7 +370,7 @@ Final verification passed formatting, Clippy with warnings denied, the native al
 
 ### Cross-backend optimization: MPS and CPU
 
-Fresh matched runs on the supplied HG002 chr20 workload evaluated the other backends against their own current baselines, rather than against CUDA output. The accepted shared changes apply the independent-phase-worker multiplier to MPS and CPU as well as CUDA and use four BAM decoder threads for alignment-span capture on all backends. End-to-end CUDA timing varies with host workload; its output comparisons remained exact with four-thread decoding.
+Fresh matched runs on the supplied HG002 chr20 workload evaluated the other backends against their own current baselines, rather than against CUDA output. These are the campaign 2 measurements summarised in the Benchmark section. The accepted shared changes apply the independent-phase-worker multiplier to MPS and CPU as well as CUDA and use four BAM decoder threads for alignment-span capture on all backends. End-to-end CUDA timing varies with host workload; its output comparisons remained exact with four-thread decoding.
 
 | Backend | Baseline | Optimized | Speedup | Runtime reduction |
 | --- | ---: | ---: | ---: | ---: |
@@ -367,7 +394,7 @@ A direct comparison with `CLAIR3_NATIVE_LSTM=0` on the supplied HiFi benchmark s
 
 ## Documentation and final cleanup verification
 
-The documentation pass corrects current installation, Docker, GPU, quick-demo, dwell-time, and CLI guidance while retaining historical benchmark tables as historical references. Documentation checks validate local link targets and balanced code fences. The [project prompt history](clair3_rust_prompts.md) preserves all 38 user-authored prompts verbatim and in chronological order; automated messages and assistant or tool output are excluded.
+The documentation pass corrects current installation, Docker, GPU, quick-demo, dwell-time, and CLI guidance while retaining historical benchmark tables as historical references. Documentation checks validate local link targets and balanced code fences. The [project prompt history](clair3_rust_prompts.md) preserves all 62 user-authored prompts verbatim and in chronological order; automated messages and assistant or tool output are excluded.
 
 Code cleanup removed the obsolete `unused_parens` suppression and 14 redundant parenthesized `break` expressions in `src/call/decode.rs`, plus the unreferenced `contains_index` helper in `csrc/fast_readselect.cpp`. No functional expression, model algorithm, compatibility option, fallback, or third-party source changed.
 

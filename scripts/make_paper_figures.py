@@ -85,6 +85,13 @@ DEFECTS = {
 
 # ----------------------------------------------------------------------------
 # Figure 2 data: runtime attribution (docs/rust_optimization.md, Benchmark table).
+#
+# Panel (a) is the first measurement campaign, which attributes the gain to
+# profiling and pipeline restructuring rather than to the language change.
+# Panel (b) is the second measurement campaign, in which a later optimisation
+# group was applied to the delivered implementation on each validated backend.
+# The two campaigns are measured on the same host with the same inputs, but
+# the absolute runtimes of the two campaigns are not comparable.
 # ----------------------------------------------------------------------------
 RUNTIMES = [
     ("Original Python / CFFI implementation", 309.10, "#999999", False),
@@ -99,6 +106,14 @@ DELTA_NOTES = {
     1: ("−2.3% versus the original (language change only)", "#0072B2"),
     3: ("−62.3% versus the pristine baseline (profiling and pipeline restructuring)", "#009E73"),
 }
+
+# Second campaign: matched before/after pairs, each with identical outputs.
+CROSS_BACKEND = [
+    ("macOS CPU", 40.71, 31.32, "23.1%"),
+    ("macOS MPS", 38.55, 26.30, "31.8%"),
+    ("Linux x86_64 CPU", 90.11, 66.81, "25.9%"),
+    ("Linux x86_64, RTX 4090 (CUDA)", 60.61, 47.22, "22.1%"),
+]
 
 
 def _rounded_box(ax, x, y, width, height, face, edge, radius=0.012, linewidth=0.9, zorder=2):
@@ -290,15 +305,23 @@ def figure_one():
 
 def figure_two():
     """Performance attribution for the end-to-end benchmark."""
-    fig, ax = plt.subplots(figsize=(DOUBLE_COLUMN_WIDTH, 4.35))
-    fig.subplots_adjust(left=0.012, right=0.988, top=0.855, bottom=0.190)
-    ax.set_xlim(-12, 470)
-    ax.set_ylim(-1.30, 5.55)
-    ax.set_yticks([])
+    fig = plt.figure(figsize=(DOUBLE_COLUMN_WIDTH, 7.60))
+    grid = fig.add_gridspec(
+        2,
+        1,
+        height_ratios=[2.90, 2.80],
+        hspace=0.239,
+        left=0.012,
+        right=0.988,
+        top=0.898,
+        bottom=0.088,
+    )
+    ax = fig.add_subplot(grid[0])
+    ax_backends = fig.add_subplot(grid[1])
 
     fig.text(
         0.012,
-        0.980,
+        0.988,
         "Figure 2. Performance attribution for the HG002 Revio chr20 end-to-end benchmark (8 threads)",
         fontsize=8.4,
         fontweight="bold",
@@ -308,24 +331,18 @@ def figure_two():
     )
     fig.text(
         0.012,
-        0.932,
+        0.970,
         "Lower is better. The language change alone contributed little; profiling and pipeline restructuring produced the gain.",
         fontsize=7.0,
         color=MUTED,
         va="top",
         ha="left",
     )
-    fig.text(
-        0.012,
-        0.072,
-        "One measurement campaign on the platform of Table 2; peak RSS 1.97 GB (original) → 3.93 GB (final).\n"
-        "Emulated and CUDA timings are functional measurements, not native benchmarks.",
-        fontsize=6.2,
-        color=MUTED,
-        va="top",
-        ha="left",
-        linespacing=1.35,
-    )
+
+    # ------------------------------------------------------------------ panel (a)
+    ax.set_xlim(-12, 470)
+    ax.set_ylim(-1.30, 5.55)
+    ax.set_yticks([])
 
     positions = [4.05, 2.90, 1.75, 0.60, -1.00]
 
@@ -370,7 +387,7 @@ def figure_two():
             note, note_colour = DELTA_NOTES[index]
             ax.text(
                 0,
-                position + 0.30 + label_lines * 0.105 + 0.14,
+                position + 0.30 + label_lines * 0.105 + 0.16,
                 note,
                 fontsize=6.0,
                 va="bottom",
@@ -386,6 +403,13 @@ def figure_two():
     ax.spines["bottom"].set_color("#c9d2d9")
     ax.set_axisbelow(True)
     ax.grid(axis="x", color="#e6ebef", linewidth=0.7, zorder=0)
+    ax.set_title(
+        "(a) First measurement campaign \u2014 attribution of the rewrite (macOS CPU)",
+        fontsize=7.2,
+        color=INK,
+        loc="left",
+        pad=5,
+    )
 
     ax.text(
         RUNTIMES[4][1] + 42,
@@ -395,6 +419,117 @@ def figure_two():
         color="#D55E00",
         va="center",
         ha="left",
+    )
+
+    # ------------------------------------------------------------------ panel (b)
+    ax_backends.set_xlim(0, 104)
+    ax_backends.set_ylim(-0.95, 6.45)
+    ax_backends.set_yticks([])
+
+    group = 1.58
+    ordered = list(reversed(CROSS_BACKEND))
+    for index, (label, baseline, optimised, reduction) in enumerate(ordered):
+        baseline_y = index * group + 0.31
+        optimised_y = index * group - 0.31
+        ax_backends.barh(
+            baseline_y,
+            baseline,
+            height=0.27,
+            color="#b9c2c9",
+            edgecolor="#ffffff",
+            linewidth=0.6,
+            zorder=3,
+        )
+        ax_backends.barh(
+            optimised_y,
+            optimised,
+            height=0.27,
+            color="#0072B2",
+            edgecolor="#ffffff",
+            linewidth=0.6,
+            zorder=3,
+        )
+        ax_backends.text(
+            baseline + 1.8,
+            baseline_y,
+            f"{baseline:.2f} s",
+            fontsize=6.6,
+            va="center",
+            ha="left",
+            color=MUTED,
+        )
+        ax_backends.text(
+            optimised + 1.8,
+            optimised_y,
+            f"{optimised:.2f} s",
+            fontsize=6.6,
+            va="center",
+            ha="left",
+            color=INK,
+            fontweight="bold",
+        )
+        ax_backends.text(
+            optimised + 13.5,
+            optimised_y,
+            f"\u2212{reduction}",
+            fontsize=7.0,
+            va="center",
+            ha="left",
+            color="#0072B2",
+            fontweight="bold",
+        )
+        ax_backends.text(
+            0,
+            baseline_y + 0.32,
+            label,
+            fontsize=6.9,
+            va="bottom",
+            ha="left",
+            color=INK,
+        )
+
+    ax_backends.set_xticks([0, 25, 50, 75, 100])
+    ax_backends.set_xlabel("wall-clock time (s)", fontsize=7.4, color=INK)
+    ax_backends.tick_params(axis="x", labelsize=6.8, colors=MUTED, length=3)
+    for spine in ("top", "right", "left"):
+        ax_backends.spines[spine].set_visible(False)
+    ax_backends.spines["bottom"].set_color("#c9d2d9")
+    ax_backends.set_axisbelow(True)
+    ax_backends.grid(axis="x", color="#e6ebef", linewidth=0.7, zorder=0)
+    ax_backends.set_title(
+        "(b) Second measurement campaign \u2014 later optimisation group, matched pairs with identical outputs",
+        fontsize=7.2,
+        color=INK,
+        loc="left",
+        pad=5,
+    )
+
+    handles = [
+        patches.Patch(facecolor="#b9c2c9", edgecolor="#ffffff", label="before"),
+        patches.Patch(facecolor="#0072B2", edgecolor="#ffffff", label="after"),
+    ]
+    ax_backends.legend(
+        handles=handles,
+        loc="lower right",
+        bbox_to_anchor=(1.0, -0.02),
+        fontsize=6.4,
+        frameon=False,
+        handlelength=1.3,
+        handleheight=0.75,
+        borderpad=0.2,
+        labelspacing=0.3,
+    )
+
+    fig.text(
+        0.012,
+        0.040,
+        "Panel (a): one measurement campaign on the platform of Table 2; peak RSS 1.97 GB (original) \u2192 3.93 GB (final).\n"
+        "Panel (b): the two campaigns use the same host, inputs and command, so absolute values are not comparable between them.",
+        fontsize=6.2,
+        color=MUTED,
+        va="top",
+        ha="left",
+        linespacing=1.35,
     )
 
     return fig

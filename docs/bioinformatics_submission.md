@@ -14,7 +14,7 @@ This file contains the complete submission package in three parts:
 - **Part B — Manuscript.** Submit this portion (Parts B and C of the manuscript body), after resolving the ⟨placeholders⟩.
 - **Part C — Submission package.** Cover letter, pre-submission checklist, the recommended accuracy experiment, and figure/table production notes.
 
-**Estimated lengths:** main text ≈4,900 words (excluding figures, tables and references); structured abstract ≈148 words; 19 references; 7 tables; 2 figures.
+**Estimated lengths:** main text ≈4,500 words (excluding figures, tables and references); structured abstract ≈147 words; 19 references; 8 tables; 2 figures.
 
 **Resolving placeholders:** every ⟨⟨angle-bracket⟩⟩ marker denotes information the authors must supply (hardware models, accessions, DOIs, URLs, funding, contributions) or text that depends on the outcome of the recommended accuracy experiment in Part C.
 
@@ -32,7 +32,7 @@ This file contains the complete submission package in three parts:
 | --- | --- | --- |
 | Abstract | Unstructured, ~250 words | Structured with the journal's own headings: **Motivation / Results / Availability and Implementation / Contact / Supplementary information**, ≤150 words ([OUP instructions](https://academic.oup.com/bioinformatics/pages/instructions_for_authors)) |
 | Framing | "Rustification" as the headline | Biological stakes first: variant calls and training data underpin population-scale and clinical interpretation; the systems rewrite is the vehicle |
-| Length | ~6,300 words | ~4,900 words main text; tables carry the data, detail moved to Supplementary Material |
+| Length | ~6,300 words | ~4,500 words main text; tables carry the data, detail moved to Supplementary Material |
 | Structure | Generic IMRaD | Journal order: Introduction → Materials and methods → Results → Discussion → Conclusions, then Availability, Data availability, CRediT, Competing interests, Funding, Supplementary data |
 | References | Numbered, journal-agnostic | Numeric style as used by recent published papers, e.g. "Zheng Z, Li S, Su J, et al. … Nat Comput Sci 2022;2:797–803" (see a [2025 Bioinformatics article](https://pmc.ncbi.nlm.nih.gov/articles/PMC12806030/)) |
 | Validation | Software-engineering framing | Five-layer differential-validation framework, benchmark table including runtime, memory and hardware, as the journal expects |
@@ -72,7 +72,7 @@ A second, smaller risk is fit framing. *Bioinformatics* editors look for biologi
 ### Structured abstract
 
 **Motivation.** Long-read variant callers underpin population-scale and clinical variant interpretation, so their outputs must remain scientifically trustworthy while performance and hardware support evolve. We report how a systems-language rewrite of Clair3 was managed to preserve behaviour.
-**Results.** Differential validation uncovered nine compatibility defect classes, seven of which component tests could not detect. The first native implementation matched the original runtime (301.89 s versus 309.10 s), whereas profiling and pipeline restructuring reduced a pristine-dependency baseline from 191.09 s to 72.01 s with the upstream phasing solver unmodified. Variant keys, genotypes and all 33,824 phased fields were preserved across CPU and CUDA runs.
+**Results.** Differential validation uncovered nine compatibility defect classes, seven of which component tests could not detect. The first native implementation matched the original runtime (301.89 s versus 309.10 s), whereas profiling and pipeline restructuring reduced a pristine-dependency baseline from 191.09 s to 72.01 s with the upstream phasing solver unmodified; a later measurement campaign cut the delivered implementation by a further 22-32% on four backends with identical outputs. Variant keys, genotypes and all 33,824 phased fields were preserved across CPU and CUDA runs.
 **Availability and Implementation.** Rust implementation, training workflow, containers and validation logs: ⟨URL⟩. Clair3 v2 (Python/PyTorch) remains supported.
 **Contact.** ⟨email⟩
 **Supplementary information.** ⟨URL⟩
@@ -89,7 +89,7 @@ This creates a durable tension. Variant-calling software must be modernised—it
 
 Language-level rewrite is one response now available to bioinformatics, because Rust offers memory safety, explicit data layout, native interoperability and reproducible builds. It is also an expensive response: the caller Clair3 combines deep-learning inference, haplotype phasing, dynamic-programming optimisation, alignment I/O, reference handling and model training [1,2]. Every one of these layers can perturb the result.
 
-We report a retrospective case study of rewriting Clair3 in Rust and, more generally, of what it takes to modernise scientific software without losing scientific control. We contribute: a five-layer differential-validation framework; a taxonomy of nine compatibility defect classes with the layer that detected each; a performance attribution analysis showing that the language change itself contributed almost nothing and that measurable gains came from profiling and pipeline restructuring; an explicit accounting of unresolved numerical differences; and ten practices that we argue transfer to other scientific rewrites.
+We report a retrospective case study of rewriting Clair3 in Rust and, more generally, of what it takes to modernise scientific software without losing scientific control. We contribute: a five-layer differential-validation framework; a taxonomy of nine compatibility defect classes with the layer that detected each; a performance attribution analysis showing that the language change itself contributed almost nothing and that measurable gains came from profiling and pipeline restructuring; an explicit accounting of unresolved numerical differences; and eleven practices that we argue transfer to other scientific rewrites.
 
 We use the informal term *rustification* for the replacement of an implementation with a Rust implementation; we make no claim that the term is established in the literature.
 
@@ -110,6 +110,8 @@ The scope of the rewrite was deliberately bounded. Calling, tensor generation, r
 The original implementation was preserved unmodified on the `main` branch throughout, with the rewrite on a dedicated branch. This provided an always-available differential oracle, allowed outputs to be compared under identical inputs and environments, and kept the question "did the rewrite change the science?" separate from "did the optimisation change the science?".
 
 Work proceeded as vertical slices rather than layer-by-layer translation: calling, tensor generation, unification, realignment, post-processing and training were each ported, validated and merged independently. External processes were replaced only where the interface was well defined; scientific cores owned by other groups were retained.
+
+A rewrite does not stop the upstream project; it forks it. After the port was complete, upstream `main` was merged into the branch, and each upstream feature was re-implemented natively and re-validated rather than delegated back to the original runtime. Absorbing upstream work is therefore a recurring cost of the rewrite, and a plan must budget for it explicitly rather than treating it as maintenance of the original project.
 
 ### 2.3 Dependency and boundary policy
 
@@ -137,7 +139,7 @@ Comparisons used record keys (contig, position, reference, alternate) and separa
 
 ### 2.5 Performance methodology
 
-Wall-clock time was measured for the complete command on the GIAB HG002 Revio chr20 dataset with eight requested threads, within a single measurement campaign on the hardware given in Table 2. Configurations were compared with one another rather than across campaigns. A configuration that changed upstream scientific behaviour was excluded from the deliverable and reported separately. Platform timings obtained under emulation or on differing hardware are labelled functional timings.
+Wall-clock time was measured for the complete command on the GIAB HG002 Revio chr20 dataset with eight requested threads, on the hardware given in Table 2. Two measurement campaigns are reported and are deliberately kept apart: the first establishes performance attribution for the rewrite itself, and the second measures a later optimisation group against its own pre-change baseline on each backend. Only within-campaign comparisons are valid, because the absolute runtime of the host varies with background load; no calling-path optimisation was made between the two campaigns. A configuration that changed upstream scientific behaviour was excluded from the deliverable and reported separately. Platform timings obtained under emulation or on differing hardware are labelled functional timings.
 
 **Table 2.** Benchmark platform.
 
@@ -154,7 +156,7 @@ Model training was validated separately with a complete chr21 workflow covering 
 
 ### 2.7 Threats to validity
 
-This is a single-project retrospective and cannot isolate the effect of the language, since implementation, dependencies, concurrency structure and hardware changed together. Timings varied with concurrent validation work; configurations, not headline ratios, are reported. Several residual numerical differences have plausible but unconfirmed causes. Training outputs depend on sampling, dropout and ordering, so weight-level equality was neither expected nor claimed. MPS was validated for calling only; no AMD backend was implemented; native Linux x86_64 CPU performance was not measured on x86_64 hardware. Linux validation was executed locally in containers rather than in hosted CI on native runners, which we do not recommend.
+This is a single-project retrospective and cannot isolate the effect of the language, since implementation, dependencies, concurrency structure and hardware changed together. Timings varied with concurrent validation work; configurations, not headline ratios, are reported. Several residual numerical differences have plausible but unconfirmed causes. Training outputs depend on sampling, dropout and ordering, so weight-level equality was neither expected nor claimed. MPS was validated for calling only and no AMD backend was implemented. Native Linux x86_64 CPU runtime was measured on x86_64 hardware in the second campaign, but the first campaign, which carries the performance attribution, remains macOS-only. Linux validation was executed locally in containers rather than in hosted CI on native runners, which we do not recommend.
 
 ---
 
@@ -182,7 +184,7 @@ Two findings merit emphasis. First, the argument-identifier defect could not hav
 
 ### 3.2 Performance attribution: the language was not the lever
 
-**Table 4.** Measured runtime on the HG002 chr20 benchmark.
+**Table 4.** First measurement campaign: runtime on the HG002 chr20 benchmark, macOS CPU.
 
 | Configuration | Wall time | Status |
 | --- | ---: | --- |
@@ -190,15 +192,26 @@ Two findings merit emphasis. First, the argument-identifier defect could not hav
 | First native Rust implementation | 301.89 s | Port only; no meaningful speedup |
 | Best configuration with a custom DP solver | 42.62 s (43.19 s confirmation) | Excluded: altered upstream solver behaviour |
 | Pristine dependencies, stock DP solver, no restored pipeline optimisations | 191.09 s | Reference for the effect of pipeline work |
-| Final: stock DP solver with four restored pipeline optimisations | 72.01 s | Deliverable |
+| Final: stock DP solver with four restored pipeline optimisations | 72.01 s | Deliverable of this campaign |
+
+**Table 5.** Second measurement campaign: cross-backend runtime of the delivered implementation before and after a later optimisation group. Every comparison is a matched before/after pair with identical outputs.
+
+| Backend | Baseline | Optimised | Runtime reduction |
+| --- | ---: | ---: | ---: |
+| macOS CPU | 40.71 s | 31.32 s | 23.1% |
+| macOS MPS | 38.55 s | 26.30 s | 31.8% |
+| Linux x86_64 CPU | 90.11 s | 66.81 s | 25.9% |
+| Linux x86_64, RTX 4090 (CUDA) | 60.61 s | 47.22 s | 22.1% |
 
 The first native implementation was within 2.3% of the original, which is the paper's central performance result: the language change itself contributed almost nothing. The final configuration reduced the pristine-dependency baseline by 62.3% (191.09 s → 72.01 s) while leaving the upstream DP solver untouched, through four changes confined to the pipeline: independent phase-block scheduling with concurrent workers calling the unmodified solver; background capture of alignment spans; native allele loading with exact-match shortcuts and bounded edit-distance workspaces; and a first-party C++ read selector reproducing the original selection behaviour against upstream headers.
+
+The second campaign repeated the same discipline on the delivered implementation: a matched before/after pair per backend, an exact output comparison as the acceptance criterion, and no numerical tolerance relaxed. Its changes were phase-worker scaling to the available logical CPUs, read-selection index construction inside the first-party C++ adapter, four-thread HTSlib span decoding and hash-based read-name deduplication. The two campaigns are not comparable in absolute terms; only the within-campaign reductions are claimed.
 
 Two classes of candidate speedup were rejected on scientific grounds: approximate transcendental functions (model error 1.3–1.7 × 10⁻³ against a 1e-4 tolerance) and any change to model precision or candidate selection. Others were rejected on measurement despite being plausible: larger inference batches (7.9 GB peak), profile-guided optimisation, architecture-specific flags, parallel forward/reverse LSTM evaluation, four rather than eight full-alignment workers, and custom Winograd convolution. Peak memory rose from 1.97 GB to 3.93 GB relative to the original — an explicit cost of the parallelism that delivered the speedup.
 
 ### 3.3 Scientific outputs were preserved at the granularity the evidence supports
 
-**Table 5.** Comparison with the original implementation on the same platform.
+**Table 6.** Comparison with the original implementation on the same platform.
 
 | Comparison | Records (each) | Keys and order | Genotypes | QUAL differences | GQ differences | Phased GT/PS |
 | --- | ---: | --- | --- | --- | --- | --- |
@@ -211,22 +224,25 @@ A controlled comparison of 100 full-alignment records against the supplied check
 
 Three distinct claims must therefore be kept apart, and only the first is supportable as "identical": variant sites, alleles, genotypes and record order were preserved; QUAL and GQ values were not identical; and on CUDA one genotype and one record representation differed. For downstream use, genotype-level stability and exact preservation of the 33,824 phased fields are the properties that matter most, since phasing errors propagate into haplotype-aware calling and into association analyses that treat haplotypes as units.
 
-### 3.4 Cross-platform validation
+### 3.4 Cross-platform validation and upstream synchronisation
 
-**Table 6.** Platform validation.
+**Table 7.** Platform validation.
 
 | Platform | Mode | Outcome |
 | --- | --- | --- |
-| macOS ARM64 | Native | Full suite (63 unit tests, 1 ignored), full HG002 workflow, exact match to the current native reference |
-| Linux ARM64 | Native container | Formatting, Clippy, full suite, phased fixture, selector ABI test, full HG002 workflow |
-| Linux x86_64 | Emulated container | Full suite, phased fixture, full HG002 workflow; functional only, not native performance |
-| Linux x86_64 + RTX 4090 | Native container, CUDA | CUDA-enabled suite, CUDA model parity, full HG002 workflow |
+| macOS ARM64 | Native | Full suite (125 tests, 7 ignored), full HG002 workflow, exact match to the current native reference |
+| Linux ARM64 | Native container | Full suite (126 tests, 7 ignored), formatting, Clippy, phased fixture, selector ABI test, full HG002 workflow |
+| Linux x86_64 | Emulated container | Full suite (126 tests, 7 ignored), phased fixture, full HG002 workflow; functional only, not native performance |
+| Linux x86_64 + RTX 4090 | Native container, CUDA | CUDA-enabled suite (126 tests), CUDA model parity, full HG002 workflow |
+| Linux x86_64 + 2 × RTX 3090 | Native, two-process NCCL | Distributed pileup and full-alignment training, agreeing losses, reloadable checkpoints |
 
 Two platform-specific behaviours required engineering rather than documentation. The x86_64 WhatsHap wheel exports the pre-C++11 string ABI while the ARM64 source build exports the new ABI, so the selector is built in both variants and the appropriate one is selected by inspecting symbols exported by the installed core. And per-platform goldens were required because original sampling depends on the platform C library.
 
+Merging upstream `main` into the rewrite was a compatibility exercise of the same kind as the original port. Sex-chromosome-aware calling, including male, female and unknown ploidy, pseudo-autosomal-region exceptions and precedence of the global haploid flags, was re-implemented natively, as was the upstream correction that excludes deletion-breakpoint clipped reads from the full-alignment reference depth and allele-frequency metadata. The merge changed 61 full-alignment and 33 merged records relative to the pre-merge implementation, confined to the reference depth, reference allele depth and allele-frequency fields that the upstream correction targets; every pileup record, every genotype and every record order were preserved. The cost of absorbing upstream work in a rewrite is therefore proportional to the size of the upstream change rather than to the size of the rewrite, provided that the behavioural contract and the differential-validation programme already exist.
+
 ### 3.5 The training workflow is functional and interoperable, but not identical
 
-**Table 7.** Complete bounded training workflow.
+**Table 8.** Complete bounded training workflow.
 
 | Implementation and platform | Device | Time | Pileup train / validation loss | Full-alignment train / validation loss |
 | --- | --- | ---: | ---: | ---: |
@@ -235,8 +251,9 @@ Two platform-specific behaviours required engineering rather than documentation.
 | Rust, Linux ARM64 | CPU | 77.23 s | 0.412903 / 1.062350 | 10.244903 / 0.875078 |
 | Rust, emulated Linux x86_64 | CPU | 93.62 s | 0.412619 / 1.062332 | 10.170233 / 0.875076 |
 | Rust, Linux x86_64 | RTX 4090 (CUDA) | 31.70 s | 0.394398 / 1.062423 | 10.109503 / 0.875232 |
+| Rust, Linux x86_64, two-process NCCL | 2 × RTX 3090 | — | 0.723309 / 0.442566 | 8.884336 / 0.583239 |
 
-These are functional timings across different devices, not a controlled training benchmark. They establish that the workflow completes, produces finite losses, and yields usable artifacts.
+These are functional timings across different devices, not a controlled training benchmark. They establish that the workflow completes, produces finite losses, and yields usable artifacts. The final row is a distributed two-process run on two separate GPUs, in which both ranks reported identical losses and both resulting checkpoints reloaded on the GPU. The original trainer also initialises distributed data parallel on two GPUs, but its fixed 2,000-per-GPU batching yields zero training steps on a fixture of this size, so no numerical training comparison with the original implementation is claimed.
 
 Training exposed defects that calling validation could not. The original `GetTruth` writes gzip content without a `.gz` suffix, and the original `SplitExtendBed` does not write the final merged interval of a region; both became visible only when the complete training script ran end to end. Original Python/h5py subsequently read every native archive, original PyTorch loaded every checkpoint with finite tensors, and on each platform both trained models completed a downstream calling fixture.
 
@@ -244,7 +261,7 @@ Archive row counts nevertheless differed: the original produced 3,182/3,984 pile
 
 ### 3.6 Maintenance artifacts that outlived the rewrite
 
-Four artifacts were retained deliberately. A negative-results register records every rejected optimisation with its measurement and reason, including experiments faster in isolation but slower end to end. A requirements-provenance record preserves, verbatim and chronologically, the 35 user requests that defined the scope, providing an executable trace of why each capability exists. A layered documentation set separates installation, quick testing, GPU guidance, per-model training guidance and a verification report that records what was measured and what remains different. Finally, compatibility shims are narrow and documented: legacy options are accepted as no-ops, and accelerated paths have opt-outs so an unsupported configuration can be reverted to stock behaviour without a rebuild.
+Four artifacts were retained deliberately. A negative-results register records every rejected optimisation with its measurement and reason, including experiments faster in isolation but slower end to end. A requirements-provenance record preserves, verbatim and chronologically, the 62 user requests that defined the scope, providing an executable trace of why each capability exists. A layered documentation set separates installation, quick testing, GPU guidance, per-model training guidance and a verification report that records what was measured and what remains different. Finally, compatibility shims are narrow and documented: legacy options are accepted as no-ops, and accelerated paths have opt-outs so an unsupported configuration can be reverted to stock behaviour without a rebuild.
 
 ---
 
@@ -260,7 +277,7 @@ Four artifacts were retained deliberately. A negative-results register records e
 
 **Training must be validated as a production workflow.** The training script alone exposed five compatibility defects, and it is where the remaining dataset differences became visible. A rewrite validated only on the flagship calling command would have been certified incomplete.
 
-### 4.2 Ten practices
+### 4.2 Eleven practices
 
 Each practice below is stated as an actionable rule with the evidence motivating it.
 
@@ -274,6 +291,7 @@ Each practice below is stated as an actionable rule with the evidence motivating
 8. **Test against the installed dependency, not an idealisation of it.** *Evidence: the C++ string ABI differed between the x86_64 wheel and the ARM64 source build, and unspecified evaluation order produced a quality-in-position defect on one compiler only.*
 9. **Treat training as a first-class workflow.** Validate data preparation, tensor generation, archive schema, loss finiteness, checkpoint reload and downstream use. *Evidence: the training script alone exposed five compatibility defects.*
 10. **Publish negative results and residual differences at honest granularity.** *Evidence: exact keys and genotypes, non-identical QUAL, and one CUDA genotype difference are three different claims, and only the first is "identical".*
+11. **Budget for absorbing upstream development, not only for replacing the implementation.** A rewrite forks the upstream project; every later upstream feature is a porting task with its own behavioural contract and its own revalidation. *Evidence: integrating upstream `main` required re-implementing sex-chromosome-aware calling and deletion-breakpoint read handling natively, and required re-running the whole differential-validation programme before the merge could be accepted.*
 
 Two process-level recommendations follow from the case but were not fully implemented in it. First, institutionalise platform validation in hosted CI on native runners: local container execution does not substitute for scheduled CI, and emulation must never be reported as native performance. Second, separate scientific-accuracy evaluation from software-equivalence evaluation. Our equivalence evidence is strong; our accuracy evidence is limited to the equivalence of genotype-level outputs, and the accuracy of Rust-trained relative to original-trained checkpoints has not been measured.
 
@@ -283,7 +301,7 @@ The evidence supports modernisation when at least one condition holds: a structu
 
 ### 4.4 Limitations
 
-The study is retrospective, single-site and lacks a controlled language comparison. Several QUAL/GQ and representation-unification differences remain incompletely explained, and no original-Python GPU full-pipeline baseline exists. Training was validated for functional correctness and artifact interoperability rather than statistical equivalence of learned models, and the accuracy of Rust-trained checkpoints relative to original-trained checkpoints has not been evaluated on an independent truth set. The most valuable next experiments are an accuracy evaluation of both trained checkpoints against the GIAB truth set, a controlled benchmark of the final configuration on native Linux x86_64 hardware, and replication of the validation framework on a second scientific codebase to test whether the ten practices transfer.
+The study is retrospective, single-site and lacks a controlled language comparison. Several QUAL/GQ and representation-unification differences remain incompletely explained, and no original-Python GPU full-pipeline baseline exists. Training was validated for functional correctness and artifact interoperability rather than statistical equivalence of learned models, and the accuracy of Rust-trained checkpoints relative to original-trained checkpoints has not been evaluated on an independent truth set. The most valuable next experiments are an accuracy evaluation of both trained checkpoints against the GIAB truth set, a first-campaign-style attribution benchmark repeated on native Linux x86_64 hardware, and replication of the validation framework on a second scientific codebase to test whether the eleven practices transfer.
 
 ---
 
@@ -313,7 +331,7 @@ All datasets used are publicly available. The GIAB HG002 v5.0q small-variant tru
 - **Supplementary Table S1.** Per-platform comparison of variant records, genotypes, QUAL and GQ differences, with the maximum absolute probability difference over the controlled 100-record comparison.
 - **Supplementary Table S2.** Complete register of rejected optimisations, with measurements and reasons.
 - **Supplementary Table S3.** Training-archive schemas, row counts, label distributions and checkpoint tensor inventories for all platforms.
-- **Supplementary Material S4.** End-to-end training workflow, environment specifications, and the 35 user requests that defined scope, preserved verbatim as a requirements-provenance record.
+- **Supplementary Material S4.** End-to-end training workflow, environment specifications, and the 62 user requests that defined scope, preserved verbatim as a requirements-provenance record.
 
 ### Acknowledgements
 
@@ -341,11 +359,11 @@ Not applicable; no human participants or animal subjects were involved.
 
 **Figure 1.** The differential-validation ladder and the defect class first detected at each layer. Five layers (L1 component, L2 backend golden, L3 full workflow, L4 artifact, L5 consumption) run from unit-level checks to scientific-output-level validation; each of the nine compatibility defect classes is placed at the layer that first detected it and is colour-coded by defect category. Seven classes were detected only at L3 or beyond, and none at L1. Files: `figures/figure1_validation_ladder.pdf` and `.svg` (vector masters), with PNG at 600 and 1,200 dpi; 178 mm double column, 117 mm high.
 
-**Figure 2.** Performance attribution for the HG002 chr20 benchmark. Bars show the original implementation (309.10 s), the first native port (301.89 s), the pristine-dependency configuration with the stock solver (191.09 s), and the final configuration with the stock solver and four restored pipeline optimisations (72.01 s); the excluded 42.62 s configuration with a modified DP solver is drawn separately and annotated as not shipped. The annotation between the first two bars isolates the effect of the language change (−2.3%), and the annotation between the third and fourth bars the effect of profiling and pipeline restructuring (−62.3%), with the upstream solver unmodified. Files: `figures/figure2_performance_attribution.pdf` and `.svg` (vector masters), with PNG at 600 and 1,200 dpi; 178 mm double column, 111 mm high.
+**Figure 2.** Performance attribution for the HG002 chr20 benchmark. Panel (a) is the first measurement campaign: the original implementation (309.10 s), the first native port (301.89 s), the pristine-dependency configuration with the stock solver (191.09 s), and the final configuration with the stock solver and four restored pipeline optimisations (72.01 s); the excluded 42.62 s configuration with a modified DP solver is drawn separately and annotated as not shipped. The annotation between the first two bars isolates the effect of the language change (−2.3%), and the annotation between the third and fourth bars the effect of profiling and pipeline restructuring (−62.3%), with the upstream solver unmodified. Panel (b) is the second measurement campaign: a later optimisation group applied to the delivered implementation on four backends, each shown as a matched before/after pair with identical outputs. The two panels are separate campaigns on the same host and inputs and must not be compared in absolute terms. Files: `figures/figure2_performance_attribution.pdf` and `.svg` (vector masters), with PNG at 600 and 1,200 dpi; 178 mm double column, 193 mm high.
 
 ### Tables
 
-Tables 1–7 above are embedded in the manuscript, numbered consecutively, with descriptive titles; the journal requests tables in an editable format at the end of the main text. Table 2 (benchmark platform) and the hardware entries in Tables 5–7 require the ⟨placeholders⟩ to be filled from the archived run logs before submission.
+Tables 1–8 above are embedded in the manuscript, numbered consecutively, with descriptive titles; the journal requests tables in an editable format at the end of the main text. Table 2 (benchmark platform) and the hardware entries in Tables 6–8 require the ⟨placeholders⟩ to be filled from the archived run logs before submission.
 
 ### References
 
@@ -383,7 +401,7 @@ Tables 1–7 above are embedded in the manuscript, numbered consecutively, with 
 >
 > Long-read variant callers are used at population scale and in clinical interpretation, so the scientific consequence of an implementation change is rarely trivial. Yet modernising such software is unavoidable as dependencies, hardware and performance expectations evolve. Our paper asks a question the community faces repeatedly and answers it with a complete, auditable case: we rewrote the Clair3 calling, phasing and training pipelines in Rust and report what was required to preserve scientific behaviour.
 >
-> The contribution is methodological. We formalise a five-layer differential-validation framework and show that the expensive defects in such a rewrite are compatibility defects — argument models, launcher assumptions, compression conventions, serialization order and dependency ABIs — rather than algorithmic ones, with seven of nine classes invisible to component testing. We further show that the language change itself contributed almost no speedup (301.89 s versus 309.10 s), that measurable gains came from profiling and pipeline restructuring (191.09 s to 72.01 s with the upstream phasing solver unmodified), and that the fastest configuration had to be excluded because it altered upstream solver behaviour. We publish the negative results, the residual numerical differences and the training-data differences we could not fully explain.
+> The contribution is methodological. We formalise a five-layer differential-validation framework and show that the expensive defects in such a rewrite are compatibility defects — argument models, launcher assumptions, compression conventions, serialization order and dependency ABIs — rather than algorithmic ones, with seven of nine classes invisible to component testing. We further show that the language change itself contributed almost no speedup (301.89 s versus 309.10 s), that measurable gains came from profiling and pipeline restructuring (191.09 s to 72.01 s with the upstream phasing solver unmodified, and a further 22-32% in a later campaign with identical outputs), and that the fastest configuration had to be excluded because it altered upstream solver behaviour. We publish the negative results, the residual numerical differences and the training-data differences we could not fully explain.
 >
 > All code, containers, training workflow, validation logs and the underlying evidence are freely available at ⟨URL⟩ with an archival release at ⟨DOI⟩, and the software and test data are usable from the stated instructions on the platforms reported.
 >
@@ -403,8 +421,8 @@ Tables 1–7 above are embedded in the manuscript, numbered consecutively, with 
 
 **Formatting and structure**
 
-- [ ] Structured abstract with Motivation / Results / Availability and Implementation / Contact / Supplementary information, ≤150 words (current: ~148).
-- [ ] Main text within 7 journal-template pages; convert to the OUP template and check the compiled page count (Figures 1–2 and Tables 1–7 are excluded from the word budget but consume page space — consider moving Tables 5 and 7 to Supplementary Material if over).
+- [ ] Structured abstract with Motivation / Results / Availability and Implementation / Contact / Supplementary information, ≤150 words (current: ~147).
+- [ ] Main text within 7 journal-template pages; convert to the OUP template and check the compiled page count (Figures 1–2 and Tables 1–8 are excluded from the word budget but consume page space — consider moving Tables 6 and 8 to Supplementary Material if over).
 - [ ] Section order as drafted; tables embedded in the manuscript in editable form; figures at 350 dpi (colour) / 1,200 dpi (line art); single column 86 mm, double column 178 mm.
 - [ ] Reference style: confirm numbered versus author–date against the current submission sheet; the list above follows recent published articles.
 - [ ] Supplementary material submitted as a separate file, cross-referenced from the main text.
@@ -428,22 +446,24 @@ The resulting sentences can replace the current limitation wording with a positi
 
 ## C.4 Figure and table production notes
 
-- **Figure 1** (validation ladder with defect classes) is the paper's argument in one image and should be the first figure; editors look for the contribution to be visible early. **Both figures are now rendered** at 178 mm double column and are provided as vector masters (PDF and SVG) with PNG at 600 and 1,200 dpi: `figures/figure1_validation_ladder.*` and `figures/figure2_performance_attribution.*`. They are generated by `scripts/make_paper_figures.py`, which reads the same numbers as `docs/rust_optimization.md`, so the figures can be regenerated from the archived artifact rather than edited by hand.
+- **Figure 1** (validation ladder with defect classes) is the paper's argument in one image and should be the first figure; editors look for the contribution to be visible early. **Both figures are now rendered** at 178 mm double column (Figure 1 is 117 mm high, Figure 2 is 193 mm high) and are provided as vector masters (PDF and SVG) with PNG at 600 and 1,200 dpi: `figures/figure1_validation_ladder.*` and `figures/figure2_performance_attribution.*`. They are generated by `scripts/make_paper_figures.py`, which reads the same numbers as `docs/rust_optimization.md`, so the figures can be regenerated from the archived artifact rather than edited by hand.
 - **Figure 2** (performance attribution) should isolate the language effect from the restructuring effect; the 42.62 s bar is visually separated and annotated as not shipped, with the reason stated in the caption rather than only in the text.
-- **Tables 3, 5, 7** are the evidentiary core. Consider moving Table 7 (training results) and the per-platform detail of Table 5 into Supplementary Material, retaining summary rows in the main text, if page count becomes tight.
+- **Tables 3, 6 and 8** are the evidentiary core. Consider moving Table 8 (training results) and the per-platform detail of Table 6 into Supplementary Material, retaining summary rows in the main text, if page count becomes tight. Table 5 (the second measurement campaign) is small and can be merged into Table 4 as extra rows if a further table is unwelcome.
 - All numbers already exist in the repository's verification report (`docs/rust_optimization.md`), quick-test guide and the archived run logs, so figures and tables can be regenerated from the artifact rather than transcribed by hand — worth stating in the Supplementary Material for reproducibility.
 
 ## C.5 Source of every quantitative claim
 
 | Claim | Repository source |
 | --- | --- |
-| Runtime milestones (309.10 s, 301.89 s, 42.62 s, 191.09 s, 72.01 s) | `docs/rust_optimization.md` → Benchmark table |
+| Runtime milestones (309.10 s, 301.89 s, 42.62 s, 191.09 s, 72.01 s) | `docs/rust_optimization.md` → Benchmark table, campaign 1 |
+| Second-campaign runtimes (38.55 s, 26.30 s, 40.71 s, 31.32 s, 90.11 s, 66.81 s, 60.61 s, 47.22 s) | `docs/rust_optimization.md` → Benchmark table, campaign 2 |
+| Multi-GPU distributed training losses (0.723309 / 0.442566 and 8.884336 / 0.583239) | `docs/rust_optimization.md` → Follow-up verification |
 | Compatibility defect classes and detection layers | `docs/rust_optimization.md` → compatibility findings; commit history for `fb11a82` and `586a827` |
 | Per-platform record counts, QUAL/GQ differences, phased-field equality | `docs/rust_optimization.md` → platform comparison tables |
 | Batch-100 maximum probability difference (1.66893 × 10⁻⁶) | `docs/rust_optimization.md` → Linux/ARM64 comparison section |
-| Test totals (63 unit tests, 1 ignored) | `target/tmp/training-full-native-tests.log` (archived run log) |
+| Test totals (125 tests on macOS; 126 tests on Linux and CUDA) | `docs/rust_optimization.md` → Follow-up verification; archived run logs |
 | Training timings, losses, archive rows, checkpoint validation | `docs/rust_optimization.md` → End-to-end model-training validation |
-| Requirements provenance (35 requests) | `docs/clair3_rust_prompts.md` |
+| Requirements provenance (62 requests) | `docs/clair3_rust_prompts.md` |
 | Tooling, dependency versions and checksums | `docs/rust_installation.md`, `docs/gpu_quick_start.md`, `docs/rust_optimization.md` → dependency policy |
 
 ---

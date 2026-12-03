@@ -17,7 +17,7 @@ Email: rbluo@cs.hku.hk, zxzheng@cs.hku.hk, yuxian@connect.hku.hk
 
 Clair3 is a germline small variant caller for long-reads. Clair3 makes the best of two major method categories: pileup calling handles most variant candidates with speed, and full-alignment tackles complicated candidates to maximize precision and recall. Clair3 runs fast and has superior performance, especially at lower coverage. Clair3 is simple and modular for easy deployment and integration.
 
-The `clair3-rust` branch implements calling, training, checkpoint conversion, and metrics natively in Rust. CPU is the default; MPS and CUDA are optional. Use the [Rust installation guide](docs/rust_installation.md) for this branch rather than assuming that a published image contains the rewrite.
+The `clair3-rust` branch implements calling, training, checkpoint conversion, and metrics natively in Rust. CPU is the default; MPS and CUDA are optional. It tracks upstream `main`, including sex-chromosome-aware calling. Use the [Rust installation guide](docs/rust_installation.md) for this branch rather than assuming that a published image contains the rewrite.
 
 Clair3 is the 3<sup>rd</sup> generation of [Clair](https://github.com/HKU-BAL/Clair) (the 2<sup>nd</sup>) and [Clairvoyante](https://github.com/aquaskyline/Clairvoyante) (the 1<sup>st</sup>).
 
@@ -226,7 +226,7 @@ Clair3 v2.0 uses **PyTorch** as its deep learning framework. For GPU-accelerated
 
 Install Mamba or Conda on your machine from [miniforge](https://github.com/conda-forge/miniforge). We recommend using Mamba because it is much faster than Conda.
 
-Clair3's calling, tensor generation, training, checkpoint conversion, and metrics are implemented in Rust. **Core calling and training do not require Python, PyPy, or TensorFlow.** The native build links LibTorch and HTSlib directly and reads training HDF5 files without h5py. Samtools, bgzip, and tabix are external command-line tools. WhatsHap phasing uses Python 3 and the unmodified upstream `whatshap==2.8` package, installed automatically by `make python_tools` and both Dockerfiles. For this tested version, Clair3 schedules independent phase blocks in parallel, prepares BAM alleles natively, and uses its own read selector with the installed WhatsHap core. The upstream DP solver is not replaced or modified; other WhatsHap versions use the stock phasing path. ONT and HiFi fall back to LongPhase when WhatsHap is unavailable. Illumina phasing uses WhatsHap, or can be disabled with `--no_phasing_for_fa`.
+Clair3's calling, tensor generation, training, checkpoint conversion, and metrics are implemented in Rust. **Core calling and training do not require Python, PyPy, or TensorFlow.** The native build links LibTorch and HTSlib directly and reads training HDF5 files without h5py. Samtools, bgzip, and tabix are external command-line tools. WhatsHap phasing uses Python 3 and the unmodified upstream `whatshap==2.8` package, installed automatically by `make python_tools` and both Dockerfiles. For this tested version, Clair3 schedules independent phase blocks in parallel using four times the requested worker count when enough logical CPUs are available, prepares BAM alleles natively, selects reads with its own read selector, and decodes alignment spans with four HTSlib threads. The upstream DP solver is not replaced or modified; other WhatsHap versions use the stock phasing path. ONT and HiFi fall back to LongPhase when WhatsHap is unavailable. Illumina phasing uses WhatsHap, or can be disabled with `--no_phasing_for_fa`. The upstream `--gender` and `--par_regions_bed` options are implemented natively; see [the gender option guide](docs/gender_option.md).
 
 **Step 1: Install native build tools**
 
@@ -459,6 +459,8 @@ singularity exec \
       --fast_mode               EXPERIMENTAL: Skip variant candidates with AF <= 0.15, default: disable.
       --haploid_precise         EXPERIMENTAL: Enable haploid calling mode. Only 1/1 is considered as a variant, default: disable.
       --haploid_sensitive       EXPERIMENTAL: Enable haploid calling mode. 0/1 and 1/1 are considered as a variant, default: disable.
+      --gender=STR              Sample gender for sex-chromosome-aware calling. Possible options: {unknown,male,female}, default: unknown.
+      --par_regions_bed=FILE    Pseudo-autosomal region BED file for male calling, local path only. See docs/gender_option.md.
       --no_phasing_for_fa       EXPERIMENTAL: Call variants without whatshap phasing in full alignment calling, default: disable.
       --call_snp_only           EXPERIMENTAL: Call candidates pass SNP minimum AF only, ignore Indel candidates, default: disable.
       --enable_long_indel       EXPERIMENTAL: Call long Indel variants(>50 bp), default: disable.
