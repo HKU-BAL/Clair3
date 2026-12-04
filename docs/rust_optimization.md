@@ -34,6 +34,60 @@ Actual multi-GPU training then passed on a separate host with three RTX 3090 GPU
 
 The ignored machine-local production-model test was removed as redundant: committed `full_ont`, `full_hifi`, `full_ilmn`, `full_dwell`, and `full_v500` input/output goldens already cover those native models. A small real TensorFlow 2.20 checkpoint now tests dense restoration and exact transposition without an external TensorFlow installation. GPU opt-in tests and optional checkpoint tests report named skips when not configured; required committed fixtures fail rather than silently passing when absent.
 
+## Additional validation and accuracy evidence
+
+This section records the follow-up work performed after the December 2026 optimisation group. It adds the independent accuracy evaluation that the earlier equivalence-only evidence lacked, a real MPS training fix, a WhatsHap version-fallback check, a hosted-CI definition, and a measured tuning result. No third-party source was modified.
+
+### Independent accuracy against the GIAB truth set
+
+Both implementations were evaluated against the GIAB HG002 GRCh38 **v5.0q** small-variant truth set with `hap.py` (vcfeval engine) on the same chr20 benchmark regions used for the performance measurements. The supplied `chr20.benchmark.bed` was verified to be byte-identical to the chr20 subset of the v5.0q benchmark BED (743 intervals, 58,104,919 bp).
+
+| Platform | Implementation | Runtime | SNP F1 | INDEL F1 | SNP F1 (PASS) | INDEL F1 (PASS) |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Linux x86_64 (native) | `hkubal/clair3:v2.0.0` | 416.68 s | 0.997591 | 0.972460 | 0.997511 | 0.972296 |
+| Linux x86_64 (native) | This branch, CPU | 83.37 s | 0.997591 | 0.972460 | 0.997511 | 0.972296 |
+| macOS ARM64 (native) | Original Python | — | 0.997479 | 0.972492 | 0.997465 | 0.972214 |
+| macOS ARM64 (native) | This branch, CPU | — | 0.997479 | 0.972492 | 0.997465 | 0.972214 |
+
+Within each platform the hap.py summary **and** extended reports are byte-identical between the original and the rewrite, so every truth variant is classified identically. On Linux the two runs produced 94,559 merged records with no implementation-specific keys and no genotype differences, 47 QUAL differences of at most 0.11, and no GQ differences. The 33 DP/reference-AD/AF differences are the records affected by the upstream clipped-read correction that this branch carries and the v2.0.0 reference image predates.
+
+The latest published upstream image (`hkubal/clair3:v2.0.6`) completed the same workload in 352.53 s, so the runtime comparison is not an artefact of comparing against an older release. The rewrite is 4.2-5.0 times faster than the original implementation on the same host with the same command, with no measured accuracy difference. The full method and numbers are in [the accuracy evaluation](accuracy_evaluation.md).
+
+### MPS training: validated, and one real defect fixed
+
+MPS training had never been exercised. Running the bounded training workflow on the same bins used for the CPU controls showed:
+
+- Pileup training on MPS completes with finite losses (training 0.952830, validation 0.550458) and writes a loadable checkpoint. The CPU control on the same bins gave 0.951556 and 0.550403.
+- Full-alignment training on MPS **failed** inside upstream PyTorch: `batch_norm_backward_mps` raised "view size is not compatible with input tensor's size and stride ... Use .reshape(...) instead", in `at::native::mps::getTensorView`.
+
+The cause is that PyTorch's MPS batch-norm backward cannot view a non-contiguous input. `src/model/layers.rs` now makes the batch-norm input contiguous **only when the device is MPS**, so the CPU and CUDA paths are byte-identical to the previous code. After the fix, full-alignment MPS training completes (training 9.135374, validation 1.205283) against the CPU control (8.820983, 1.205287).
+
+The full native suite passes after the change: **125 tests passed, 0 failed, 9 ignored**. A Linux container build of the same commit passes formatting, Clippy with warnings denied and **126 tests passed, 0 failed, 9 ignored**. MPS training is therefore now validated for both models, and the fix is first-party code only.
+
+### WhatsHap version fallback
+
+`parallel_phase.py` enables the native selector and native read loading only when the installed WhatsHap reports version 2.8; other versions use the stock path. That fallback had never been exercised end to end.
+
+- WhatsHap 2.7: the phased fixture produces eight records, byte-identical to the 2.8 run.
+- WhatsHap 2.7 on the full supplied HG002 chr20 workload: 94,551 merged records, **byte-identical** to the accelerated 2.8 run in keys, genotypes, QUAL, GQ and DP.
+- WhatsHap 2.8 with `CLAIR3_NATIVE_READS=0`: also byte-identical to the accelerated run.
+
+The accelerated phasing path and the stock phasing path therefore produce identical output, and the version fallback is safe. The stock run took 159.07 s against the accelerated run's 31-41 s, which is the cost of the acceleration rather than a difference in results.
+
+### Hosted CI
+
+`.github/workflows/ci.yml` now defines formatting, Clippy with warnings denied, the release test suite on Linux x86_64 and macOS ARM64, and a CPU image build, triggered on `clair3-rust` only. The same command sequence was executed in a Linux container and passes: formatting clean, Clippy clean, 126 tests passed and 0 failed. The hosted workflow itself has not run on GitHub yet, so it should be treated as a validated command sequence rather than a proven green badge.
+
+### Measured tuning result
+
+On the macOS host, `CLAIR3_CPU_INFERENCE_WORKERS=16` reduced the supplied HG002 chr20 run from 40.54 s to 33.27 s under the same concurrent load, and `CLAIR3_CPU_INFERENCE_WORKERS=24` gave 38.76 s. All three runs produced identical records; the only file difference is the output path recorded in the VCF header. The default worker policy is unchanged, and these remain optional overrides.
+
+### Housekeeping
+
+- The 2026-11-08 planning documents moved to `docs/archive/superpowers/`; their quoted test counts predate the current suite.
+- `docs/upstream_sync.md` documents how to merge upstream `main` into this branch.
+- Regenerable artifacts were pruned: `target/debug`, `target/install-check`, `target/cargo-home`, the detached `target/baseline-worktree`, and 136 experimental `output-*` directories. The documented comparison baselines (`output`, `output-rust-baseline-rebuilt`, the `output-original-*` directories) were retained. About 15 GB was reclaimed.
+
 ## Benchmark
 
 Two measurement campaigns are reported. They used the same command, the same supplied inputs, and the same macOS host, and they are kept apart deliberately: only comparisons within a campaign are valid, because the absolute runtime of the host varies with background load.
@@ -394,7 +448,7 @@ A direct comparison with `CLAIR3_NATIVE_LSTM=0` on the supplied HiFi benchmark s
 
 ## Documentation and final cleanup verification
 
-The documentation pass corrects current installation, Docker, GPU, quick-demo, dwell-time, and CLI guidance while retaining historical benchmark tables as historical references. Documentation checks validate local link targets and balanced code fences. The [project prompt history](clair3_rust_prompts.md) preserves all 62 user-authored prompts verbatim and in chronological order; automated messages and assistant or tool output are excluded.
+The documentation pass corrects current installation, Docker, GPU, quick-demo, dwell-time, and CLI guidance while retaining historical benchmark tables as historical references. Documentation checks validate local link targets and balanced code fences. The [project prompt history](clair3_rust_prompts.md) preserves all 65 user-authored prompts verbatim and in chronological order; automated messages and assistant or tool output are excluded.
 
 Code cleanup removed the obsolete `unused_parens` suppression and 14 redundant parenthesized `break` expressions in `src/call/decode.rs`, plus the unreferenced `contains_index` helper in `csrc/fast_readselect.cpp`. No functional expression, model algorithm, compatibility option, fallback, or third-party source changed.
 

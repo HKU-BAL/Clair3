@@ -1,0 +1,134 @@
+name: Clair3-Rust CI
+
+# This workflow validates the clair3-rust branch. It deliberately does not run
+# on main: the branch keeps the original Python implementation intact, and the
+# data-dependent comparisons need the external inputs documented in
+# docs/rust_quick_test.md, which a hosted runner does not have.
+on:
+  push:
+    branches: [clair3-rust]
+  pull_request:
+    branches: [clair3-rust]
+  workflow_dispatch:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  lint:
+    name: Format and lint (Linux x86_64)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential cmake clang libclang-dev pkg-config curl ca-certificates unzip \
+            autoconf automake libtool \
+            libssl-dev zlib1g-dev libbz2-dev liblzma-dev libcurl4-openssl-dev \
+            python3 python3-dev python3-pip samtools tabix
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@1.88.0
+        with:
+          components: rustfmt, clippy
+
+      - name: Cache cargo registry and build output
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-cargo-lint-${{ hashFiles('Cargo.lock') }}
+          restore-keys: ${{ runner.os }}-cargo-lint-
+
+      - name: Download LibTorch
+        run: |
+          curl -fLsS -o /tmp/libtorch.zip \
+            "https://download.pytorch.org/libtorch/cpu/libtorch-shared-with-deps-2.13.0%2Bcpu.zip"
+          unzip -q /tmp/libtorch.zip -d "$HOME"
+          echo "LIBTORCH=$HOME/libtorch" >> "$GITHUB_ENV"
+
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+
+      - name: Clippy with warnings denied
+        run: cargo clippy --all-targets --locked -- -D warnings
+
+  test-linux:
+    name: Test suite (Linux x86_64)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential cmake clang libclang-dev pkg-config curl ca-certificates unzip \
+            autoconf automake libtool \
+            libssl-dev zlib1g-dev libbz2-dev liblzma-dev libcurl4-openssl-dev \
+            python3 python3-dev python3-pip samtools tabix
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@1.88.0
+
+      - name: Cache cargo registry and build output
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-cargo-test-${{ hashFiles('Cargo.lock') }}
+          restore-keys: ${{ runner.os }}-cargo-test-
+
+      - name: Download LibTorch
+        run: |
+          curl -fLsS -o /tmp/libtorch.zip \
+            "https://download.pytorch.org/libtorch/cpu/libtorch-shared-with-deps-2.13.0%2Bcpu.zip"
+          unzip -q /tmp/libtorch.zip -d "$HOME"
+          echo "LIBTORCH=$HOME/libtorch" >> "$GITHUB_ENV"
+
+      - name: Run the test suite
+        run: cargo test --all-targets --release --locked
+
+      - name: Build the CPU container image
+        run: docker build -f Dockerfile -t clair3-rust:ci .
+
+  test-macos:
+    name: Test suite (macOS ARM64)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install system dependencies
+        run: brew install cmake samtools htslib
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@1.88.0
+        with:
+          components: rustfmt, clippy
+
+      - name: Cache cargo registry and build output
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-cargo-test-${{ hashFiles('Cargo.lock') }}
+          restore-keys: ${{ runner.os }}-cargo-test-
+
+      - name: Install the official PyTorch wheel in an isolated environment
+        run: |
+          python3 -m venv "$HOME/torch-venv"
+          "$HOME/torch-venv/bin/pip" install --no-cache-dir torch==2.13.0
+          echo "PYTHON=$HOME/torch-venv/bin/python" >> "$GITHUB_ENV"
+          echo "LIBTORCH_USE_PYTORCH=1" >> "$GITHUB_ENV"
+
+      - name: Run the test suite
+        run: cargo test --all-targets --release --locked

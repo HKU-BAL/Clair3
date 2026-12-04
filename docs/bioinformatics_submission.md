@@ -40,7 +40,7 @@ This file contains the complete submission package in three parts:
 
 ## A.2 Formatting facts that must be confirmed before submission
 
-The journal's own author pages returned HTTP 403 to automated retrieval during preparation of this draft. The following were verified from indexed copies of the official instructions and from recently published articles; each should be re-checked on the OUP site before submission.
+The journal's own author pages returned HTTP 403 to automated retrieval during preparation of this draft, and a further retrieval attempt on 2026-12-04 returned HTTP 403 again. The following were verified from indexed copies of the official instructions and from recently published articles; each should be re-checked on the OUP site before submission.
 
 1. **Structured abstract headings.** The official instructions specify, for original papers, five headings: *Motivation*, *Results*, *Availability and Implementation*, *Contact*, *Supplementary information*, with some flexibility permitted. Many recent papers instead use *Background / Methods / Results / Conclusions* plus an *Availability* line. This draft uses the five official headings.
 2. **Section order.** Title page → Structured abstract → Introduction → System and methods (Algorithm, Implementation) → Results → Discussion → References, with Funding stated separately and Supplementary data supplied as a separate file. This draft uses "Materials and methods" in place of "System and methods" and states explicitly that no new algorithm is proposed.
@@ -72,7 +72,7 @@ A second, smaller risk is fit framing. *Bioinformatics* editors look for biologi
 ### Structured abstract
 
 **Motivation.** Long-read variant callers underpin population-scale and clinical variant interpretation, so their outputs must remain scientifically trustworthy while performance and hardware support evolve. We report how a systems-language rewrite of Clair3 was managed to preserve behaviour.
-**Results.** Differential validation uncovered nine compatibility defect classes, seven of which component tests could not detect. The first native implementation matched the original runtime (301.89 s versus 309.10 s), whereas profiling and pipeline restructuring reduced a pristine-dependency baseline from 191.09 s to 72.01 s with the upstream phasing solver unmodified; a later measurement campaign cut the delivered implementation by a further 22-32% on four backends with identical outputs. Variant keys, genotypes and all 33,824 phased fields were preserved across CPU and CUDA runs.
+**Results.** Differential validation uncovered nine compatibility defect classes, seven of which component tests could not detect. The first native implementation matched the original runtime (301.89 s versus 309.10 s), whereas profiling and pipeline restructuring reduced a pristine-dependency baseline from 191.09 s to 72.01 s with the upstream phasing solver unmodified; a later measurement campaign cut the delivered implementation by a further 22-32% on four backends with identical outputs. Against the GIAB v5.0q truth set the two implementations give identical accuracy metrics (SNP F1 0.997591, INDEL F1 0.97246), and the rewrite completes the same workload in 83.37 s against the original's 416.68 s on native Linux x86_64.
 **Availability and Implementation.** Rust implementation, training workflow, containers and validation logs: ⟨URL⟩. Clair3 v2 (Python/PyTorch) remains supported.
 **Contact.** ⟨email⟩
 **Supplementary information.** ⟨URL⟩
@@ -259,9 +259,28 @@ Training exposed defects that calling validation could not. The original `GetTru
 
 Archive row counts nevertheless differed: the original produced 3,182/3,984 pileup and 3,203/3,501 full-alignment rows at the two depths; Rust macOS produced 3,411/5,278 and 3,299/3,486; Rust Linux and CUDA produced 3,411/4,235 and 3,299/3,539. One contributing cause is identified — the omitted final merged interval — but other representation-unification differences remained even with identical haplotagged input. We therefore claim functional equivalence and artifact interoperability, not identical training datasets or weights.
 
-### 3.6 Maintenance artifacts that outlived the rewrite
+### 3.6 The rewrite is indistinguishable from the original on an independent truth set
 
-Four artifacts were retained deliberately. A negative-results register records every rejected optimisation with its measurement and reason, including experiments faster in isolation but slower end to end. A requirements-provenance record preserves, verbatim and chronologically, the 62 user requests that defined the scope, providing an executable trace of why each capability exists. A layered documentation set separates installation, quick testing, GPU guidance, per-model training guidance and a verification report that records what was measured and what remains different. Finally, compatibility shims are narrow and documented: legacy options are accepted as no-ops, and accelerated paths have opt-outs so an unsupported configuration can be reverted to stock behaviour without a rebuild.
+Equivalence of outputs is not, by itself, evidence that two implementations are equally accurate. We therefore evaluated both against the GIAB v5.0q small-variant truth set with hap.py using its vcfeval engine, on the same chr20 benchmark regions used for the performance measurements. Both implementations ran on native Linux x86_64 with identical inputs, models and command, and the resulting VCFs were evaluated independently.
+
+**Table 9.** Accuracy against GIAB HG002 v5.0q on chr20. Within each platform the two implementations produce byte-identical hap.py summary and extended reports.
+
+| Platform | Implementation | Runtime | SNP F1 | INDEL F1 | SNP F1 (PASS) | INDEL F1 (PASS) |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Linux x86_64 (native) | Original (`hkubal/clair3:v2.0.0`) | 416.68 s | 0.997591 | 0.972460 | 0.997511 | 0.972296 |
+| Linux x86_64 (native) | Rewrite (this work) | 83.37 s | 0.997591 | 0.972460 | 0.997511 | 0.972296 |
+| macOS ARM64 (native) | Original Python | — | 0.997479 | 0.972492 | 0.997465 | 0.972214 |
+| macOS ARM64 (native) | Rewrite (this work) | — | 0.997479 | 0.972492 | 0.997465 | 0.972214 |
+
+The hap.py summary and extended reports are byte-identical between the two implementations: every truth variant is classified identically, so there is no difference in true positives, false positives or false negatives. The PASS-filtered metrics are likewise identical (SNP F1 0.997511, INDEL F1 0.972296). Both runs produced 94,559 merged records with no implementation-specific keys and no genotype differences; 47 QUAL values differed by at most 0.11 and no GQ values differed. The 33 records that differed in DP, reference allele depth and allele frequency are exactly the records affected by the upstream clipped-read correction, which the branch carries and the v2.0.0 reference image predates.
+
+The same comparison on the macOS host gave the same pattern: identical keys and genotypes, 58 QUAL differences of at most 0.07 and no GQ differences. Recall and precision were likewise identical within each platform (Linux: SNP 0.997841/0.997341, INDEL 0.972770/0.972150; macOS: SNP 0.997841/0.997117, INDEL 0.972551/0.972434).
+
+The latest published upstream image (`hkubal/clair3:v2.0.6`) completed the same workload in 352.53 s, so the runtime comparison is not an artefact of comparing against an older release: the rewrite is 4.2-5.0 times faster than the original implementation on the same host with the same command, with no measured accuracy difference.
+
+### 3.7 Maintenance artifacts that outlived the rewrite
+
+Four artifacts were retained deliberately. A negative-results register records every rejected optimisation with its measurement and reason, including experiments faster in isolation but slower end to end. A requirements-provenance record preserves, verbatim and chronologically, the 65 user requests that defined the scope, providing an executable trace of why each capability exists. A layered documentation set separates installation, quick testing, GPU guidance, per-model training guidance and a verification report that records what was measured and what remains different. Finally, compatibility shims are narrow and documented: legacy options are accepted as no-ops, and accelerated paths have opt-outs so an unsupported configuration can be reverted to stock behaviour without a rebuild.
 
 ---
 
@@ -293,7 +312,7 @@ Each practice below is stated as an actionable rule with the evidence motivating
 10. **Publish negative results and residual differences at honest granularity.** *Evidence: exact keys and genotypes, non-identical QUAL, and one CUDA genotype difference are three different claims, and only the first is "identical".*
 11. **Budget for absorbing upstream development, not only for replacing the implementation.** A rewrite forks the upstream project; every later upstream feature is a porting task with its own behavioural contract and its own revalidation. *Evidence: integrating upstream `main` required re-implementing sex-chromosome-aware calling and deletion-breakpoint read handling natively, and required re-running the whole differential-validation programme before the merge could be accepted.*
 
-Two process-level recommendations follow from the case but were not fully implemented in it. First, institutionalise platform validation in hosted CI on native runners: local container execution does not substitute for scheduled CI, and emulation must never be reported as native performance. Second, separate scientific-accuracy evaluation from software-equivalence evaluation. Our equivalence evidence is strong; our accuracy evidence is limited to the equivalence of genotype-level outputs, and the accuracy of Rust-trained relative to original-trained checkpoints has not been measured.
+Two process-level recommendations follow from the case but were not fully implemented in it. First, institutionalise platform validation in hosted CI on native runners: local container execution does not substitute for scheduled CI, and emulation must never be reported as native performance. Second, separate scientific-accuracy evaluation from software-equivalence evaluation. Our equivalence evidence is strong, and the independent accuracy evaluation in Section 3.6 shows no measurable accuracy difference between the implementations. The accuracy of Rust-trained relative to original-trained checkpoints has not been measured.
 
 ### 4.3 When modernisation is appropriate
 
@@ -315,7 +334,8 @@ Modernising scientific software in a systems language is usually described as a 
 
 The Rust implementation of Clair3, the configurable end-to-end training workflow, container definitions and validation logs are available at:
 
-- Source: ⟨https://github.com/HKU-BAL/Clair3⟩, branch `clair3-rust`, commit ⟨⟨commit⟩⟩
+- Source: https://github.com/HKU-BAL/Clair3, branch `clair3-rust`, commit `98c43e5` (update to the submission commit before uploading)
+- Licence: BSD-3-Clause, as declared in `Cargo.toml` and `LICENSE.md`
 - Archived release (software, test data, documentation): ⟨https://doi.org/10.5281/zenodo.⟨⟨zenodo-doi⟩⟩⟩
 - Containers: ⟨registry/image references with digests⟩ for CPU Linux x86_64 and ARM64, and CUDA on Linux x86_64
 
@@ -323,7 +343,7 @@ The implementation requires Rust 1.88 or newer, CMake 3.26 or newer, a C++20-cap
 
 ### Data availability
 
-All datasets used are publicly available. The GIAB HG002 v5.0q small-variant truth VCF and benchmark BED are distributed by the NIST Genome in a Bottle reference materials programme [16]; the PacBio Revio HiFi HG002 alignments are publicly available under accession ⟨SRA accession⟩. The exact command lines, checksums of the reference and truth files, the region used for training validation, and the derived training archives are provided in Supplementary Material and in the archived artifact.
+All datasets used are publicly available. The GIAB HG002 GRCh38 v5.0q small-variant truth VCF and benchmark BED are distributed by the NIST Genome in a Bottle reference materials programme [16] at `https://ftp-trace.ncbi.nlm.nih.gov/giab/ftp/release/AshkenazimTrio/HG002_NA24385_son/v5.0q/`; the evaluation used `HG002_GRCh38_v5.0q_smvar.vcf.gz` (42,067,644 bytes, 5,945,525 records) and the chr20 subset of `HG002_GRCh38_v5.0q_smvar.benchmark.bed` (743 intervals, 58,104,919 bp), which is byte-identical to the `chr20.benchmark.bed` used for every measurement in this paper. The PacBio Revio HiFi HG002 alignments are publicly available under accession ⟨SRA accession⟩. The exact command lines, the truth-file checksums, the region used for training validation, and the derived training archives are provided in Supplementary Material and in the archived artifact. The hap.py summary and extended reports for both implementations are included in the repository under `docs/accuracy/`.
 
 ### Supplementary data
 
@@ -331,7 +351,7 @@ All datasets used are publicly available. The GIAB HG002 v5.0q small-variant tru
 - **Supplementary Table S1.** Per-platform comparison of variant records, genotypes, QUAL and GQ differences, with the maximum absolute probability difference over the controlled 100-record comparison.
 - **Supplementary Table S2.** Complete register of rejected optimisations, with measurements and reasons.
 - **Supplementary Table S3.** Training-archive schemas, row counts, label distributions and checkpoint tensor inventories for all platforms.
-- **Supplementary Material S4.** End-to-end training workflow, environment specifications, and the 62 user requests that defined scope, preserved verbatim as a requirements-provenance record.
+- **Supplementary Material S4.** End-to-end training workflow, environment specifications, and the 65 user requests that defined scope, preserved verbatim as a requirements-provenance record.
 
 ### Acknowledgements
 
@@ -415,7 +435,7 @@ Tables 1–8 above are embedded in the manuscript, numbered consecutively, with 
 **Editorial-risk items (fix first)**
 
 - [ ] Software available and installable at the stated URL at submission time, with a working example and documented outputs; archived version and test data at Zenodo or equivalent.
-- [ ] Add the missing independent accuracy evaluation (Section C.4). This is the most likely reviewer objection.
+- [x] Add the missing independent accuracy evaluation — **done**, see Section 3.6 and Table 9: byte-identical hap.py summary and extended reports on two platforms, with artifacts in `docs/accuracy/`. The trained-checkpoint comparison in Section C.3 item 2 remains open.
 - [ ] Fill every ⟨placeholder⟩: hardware models, RAM, SRA/benchmark accessions, commit/tag/DOI, contact e-mail, ORCIDs, funding, CRediT.
 - [ ] Ensure the abstract's Availability line contains the working URL, as the journal checks it.
 
@@ -436,7 +456,7 @@ Tables 1–8 above are embedded in the manuscript, numbered consecutively, with 
 
 ## C.3 The one experiment that converts equivalence into a biological claim
 
-The paper currently proves that the rewrite preserves software behaviour, but not that it preserves *accuracy*. A single additional experiment would close that gap and answer the reviewer's first question.
+The calling-accuracy experiment described below has now been performed and its results are reported in Section 3.6 and Table 9: the two implementations produce byte-identical hap.py summary and extended reports on the chr20 benchmark regions. What remains open is the trained-checkpoint accuracy comparison in item 2.
 
 1. **Calling accuracy on independent truth.** On the benchmark region and, ideally, a second independent GIAB sample, compare original-Python and Rust VCFs against the GIAB v5.0q truth set with hap.py (as used in the project's quick demos) and report SNP/INDEL precision, recall and F1 for each implementation, plus the direct concordance between them. Expected outcome: identical F1 to within rounding, with the observed 1–3 GQ differences having no effect.
 2. **Trained-checkpoint accuracy.** Train a second checkpoint from the Rust pipeline and one from the original pipeline on the same chr21 data, call the same region with each, and compare both against the truth set. This directly addresses the requirement that machine-learning results be reported on an independent test set and replaces our current, weaker statement that the training workflows are "functionally equivalent and cross-compatible".
@@ -456,6 +476,7 @@ The resulting sentences can replace the current limitation wording with a positi
 | Claim | Repository source |
 | --- | --- |
 | Runtime milestones (309.10 s, 301.89 s, 42.62 s, 191.09 s, 72.01 s) | `docs/rust_optimization.md` → Benchmark table, campaign 1 |
+| Accuracy metrics (SNP F1 0.997591, INDEL F1 0.97246) and the 416.68 s versus 83.37 s native x86_64 comparison | `docs/accuracy_evaluation.md`; GIAB v5.0q hap.py summary and extended reports |
 | Second-campaign runtimes (38.55 s, 26.30 s, 40.71 s, 31.32 s, 90.11 s, 66.81 s, 60.61 s, 47.22 s) | `docs/rust_optimization.md` → Benchmark table, campaign 2 |
 | Multi-GPU distributed training losses (0.723309 / 0.442566 and 8.884336 / 0.583239) | `docs/rust_optimization.md` → Follow-up verification |
 | Compatibility defect classes and detection layers | `docs/rust_optimization.md` → compatibility findings; commit history for `fb11a82` and `586a827` |
@@ -463,7 +484,7 @@ The resulting sentences can replace the current limitation wording with a positi
 | Batch-100 maximum probability difference (1.66893 × 10⁻⁶) | `docs/rust_optimization.md` → Linux/ARM64 comparison section |
 | Test totals (125 tests on macOS; 126 tests on Linux and CUDA) | `docs/rust_optimization.md` → Follow-up verification; archived run logs |
 | Training timings, losses, archive rows, checkpoint validation | `docs/rust_optimization.md` → End-to-end model-training validation |
-| Requirements provenance (62 requests) | `docs/clair3_rust_prompts.md` |
+| Requirements provenance (65 requests) | `docs/clair3_rust_prompts.md` |
 | Tooling, dependency versions and checksums | `docs/rust_installation.md`, `docs/gpu_quick_start.md`, `docs/rust_optimization.md` → dependency policy |
 
 ---

@@ -49,7 +49,9 @@ docker run --rm --device=/dev/kfd --device=/dev/dri --group-add=video \
   --use_gpu --device=cuda:0 --output=/data/output
 ```
 
-ROCm PyTorch uses `cuda:N` device names; CPU remains the default. The ROCm image has not been hardware-validated in this integration environment, so its successful upstream package selection is not presented as an AMD correctness or performance result.
+ROCm PyTorch uses `cuda:N` device names; CPU remains the default.
+
+**Verification status of the ROCm path, stated precisely.** The `Dockerfile.amd` configuration has been linted, and its package selection follows the upstream AMD PyTorch distribution without local patches. That is the extent of the validation: the image has **not** been built end to end in this environment, and it has **never** been executed on AMD hardware. No AMD correctness, compatibility or performance claim is made. Emulation is not a substitute for a ROCm device, because the failure modes that matter — kernel support, numerical behaviour and device selection — only appear on real hardware. Treat the file as a starting point that needs a build-and-run check on an Instinct host before it is relied on.
 
 ## Build locally on Linux
 

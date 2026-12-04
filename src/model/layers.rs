@@ -1,5 +1,5 @@
 use tch::{
-    Kind, Tensor,
+    Device, Kind, Tensor,
     nn::{self, Init, Module, ModuleT},
 };
 
@@ -92,6 +92,12 @@ impl BatchNorm2d {
                 let mut tracked = self.num_batches_tracked.shallow_clone();
                 tracked.copy_(&(tracked.shallow_clone() + 1));
             });
+        }
+        // PyTorch's MPS batch-norm backward cannot view a non-contiguous input
+        // and asks for a contiguous tensor instead. Making the input contiguous
+        // only on MPS keeps the CPU and CUDA paths byte-identical.
+        if matches!(input.device(), Device::Mps) {
+            return self.layer.forward_t(&input.contiguous(), train);
         }
         self.layer.forward_t(input, train)
     }

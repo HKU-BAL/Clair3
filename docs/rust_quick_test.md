@@ -278,6 +278,29 @@ clair3 run ... --use_gpu --device cuda:0
 
 Pileup remains on CPU for GPU runs to preserve candidate selection. Full-alignment inference uses dedicated GPU workers. See [GPU quick start](gpu_quick_start.md) for setup. `Dockerfile.amd` provides an unverified ROCm configuration that uses the same `cuda:N` device names.
 
+## 10. Tests that are skipped by default
+
+Nine tests carry an `#[ignore = "..."]` marker. None of them is a silently passing test: each is
+either a benchmark, a test that needs data which is not committed to the repository, or a test that
+needs a specific external tool or device. They are listed here so that a reader can tell exactly
+what the default suite does and does not cover.
+
+| Test | Why it is skipped by default | How to run it |
+| --- | --- | --- |
+| `model_parity.rs::cuda_batch_throughput_probe` | CUDA batch-throughput diagnostic, not a correctness assertion | `--features cuda -- --ignored` on an NVIDIA host |
+| `unification_parity.rs::anchor_records_preserve_candidate_alleles_and_metadata` | Needs the prepared original chr21 unification inputs | `scripts/prepare_unification_inputs.sh`, then set `CLAIR3_ORIGINAL_ROOT` and the `CLAIR3_UNIFICATION_*` variables |
+| `training.rs::real_data_pileup_converges_stops_and_restarts` | Needs independent real training archives and pretrained checkpoints | `CLAIR3_REAL_TRAINING_ROOT=... cargo test --test training real_data_ --release --locked -- --ignored --nocapture` |
+| `training.rs::real_data_full_alignment_converges_stops_and_restarts` | Same inputs as above | Same command |
+| `training.rs::quick_workflow_uses_complementary_training_and_validation_reads` | Needs a completed bounded quick-training workflow | `CLAIR3_QUICK_WORK=/path/to/work ... -- --ignored --exact` |
+| `pipeline_parity.rs::phasing_supports_colon_contigs` | Needs the external phasing tools installed | Install `whatshap==2.8`, then `-- --ignored --exact` |
+| `pipeline_parity.rs::readset_serialization_preserves_variant_fields` | Needs official WhatsHap 2.8 and Python | `-- --ignored --exact` |
+| `distributed.rs::two_process_collectives_work` | Spawns two local LibTorch processes | `cargo test --test distributed two_process_collectives_work --release --locked -- --ignored --exact --nocapture` |
+| `phasing.rs::span_decoding_benchmark` | BAM span-decoding benchmark, not a correctness assertion | `-- --ignored` |
+
+GPU model-parity tests are **not** in this list: they report a named skip when `CLAIR3_TEST_MPS` or
+`CLAIR3_TEST_CUDA` is unset, so an unconfigured host produces an explicit message rather than an
+unexecuted pass.
+
 ## Expected results and next checks
 
 - `clair3 --version` runs and the native executable can be located.
