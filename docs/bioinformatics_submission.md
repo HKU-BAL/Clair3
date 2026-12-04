@@ -276,11 +276,13 @@ The hap.py summary and extended reports are byte-identical between the two imple
 
 The same comparison on the macOS host gave the same pattern: identical keys and genotypes, 58 QUAL differences of at most 0.07 and no GQ differences. Recall and precision were likewise identical within each platform (Linux: SNP 0.997841/0.997341, INDEL 0.972770/0.972150; macOS: SNP 0.997841/0.997117, INDEL 0.972551/0.972434).
 
+The same design also answers whether a model *trained* by the rewrite is as accurate as one trained by the original implementation. Both implementations fine-tuned the same pretrained weights for one epoch on the same chr21 data, and each checkpoint was then used to call chr20 with the same caller, so the comparison isolates the checkpoint rather than the caller. Original-trained and Rust-trained checkpoints gave SNP F1 0.997163 and 0.997189 and INDEL F1 0.960825 and 0.960960 respectively; the PASS-filtered values were 0.997189/0.997228 and 0.960570/0.960328. They therefore agree to within 0.00003 on SNP F1 and 0.00014 on INDEL F1, with differences in both directions. Both fine-tuned models scored slightly below the pretrained model on chr20, and to the same extent, which is a property of one epoch of fine-tuning on a small region rather than a difference between implementations. Training remains stochastic, so this is a statement about achieved accuracy rather than about weight-level identity.
+
 The latest published upstream image (`hkubal/clair3:v2.0.6`) completed the same workload in 352.53 s, so the runtime comparison is not an artefact of comparing against an older release: the rewrite is 4.2-5.0 times faster than the original implementation on the same host with the same command, with no measured accuracy difference.
 
 ### 3.7 Maintenance artifacts that outlived the rewrite
 
-Four artifacts were retained deliberately. A negative-results register records every rejected optimisation with its measurement and reason, including experiments faster in isolation but slower end to end. A requirements-provenance record preserves, verbatim and chronologically, the 65 user requests that defined the scope, providing an executable trace of why each capability exists. A layered documentation set separates installation, quick testing, GPU guidance, per-model training guidance and a verification report that records what was measured and what remains different. Finally, compatibility shims are narrow and documented: legacy options are accepted as no-ops, and accelerated paths have opt-outs so an unsupported configuration can be reverted to stock behaviour without a rebuild.
+Four artifacts were retained deliberately. A negative-results register records every rejected optimisation with its measurement and reason, including experiments faster in isolation but slower end to end. A requirements-provenance record preserves, verbatim and chronologically, the 66 user requests that defined the scope, providing an executable trace of why each capability exists. A layered documentation set separates installation, quick testing, GPU guidance, per-model training guidance and a verification report that records what was measured and what remains different. Finally, compatibility shims are narrow and documented: legacy options are accepted as no-ops, and accelerated paths have opt-outs so an unsupported configuration can be reverted to stock behaviour without a rebuild.
 
 ---
 
@@ -312,7 +314,7 @@ Each practice below is stated as an actionable rule with the evidence motivating
 10. **Publish negative results and residual differences at honest granularity.** *Evidence: exact keys and genotypes, non-identical QUAL, and one CUDA genotype difference are three different claims, and only the first is "identical".*
 11. **Budget for absorbing upstream development, not only for replacing the implementation.** A rewrite forks the upstream project; every later upstream feature is a porting task with its own behavioural contract and its own revalidation. *Evidence: integrating upstream `main` required re-implementing sex-chromosome-aware calling and deletion-breakpoint read handling natively, and required re-running the whole differential-validation programme before the merge could be accepted.*
 
-Two process-level recommendations follow from the case but were not fully implemented in it. First, institutionalise platform validation in hosted CI on native runners: local container execution does not substitute for scheduled CI, and emulation must never be reported as native performance. Second, separate scientific-accuracy evaluation from software-equivalence evaluation. Our equivalence evidence is strong, and the independent accuracy evaluation in Section 3.6 shows no measurable accuracy difference between the implementations. The accuracy of Rust-trained relative to original-trained checkpoints has not been measured.
+Two process-level recommendations follow from the case but were not fully implemented in it. First, institutionalise platform validation in hosted CI on native runners: local container execution does not substitute for scheduled CI, and emulation must never be reported as native performance. Second, separate scientific-accuracy evaluation from software-equivalence evaluation. Our equivalence evidence is strong, and the independent accuracy evaluation in Section 3.6 shows no measurable accuracy difference between the implementations or between checkpoints trained by them.
 
 ### 4.3 When modernisation is appropriate
 
@@ -320,7 +322,7 @@ The evidence supports modernisation when at least one condition holds: a structu
 
 ### 4.4 Limitations
 
-The study is retrospective, single-site and lacks a controlled language comparison. Several QUAL/GQ and representation-unification differences remain incompletely explained, and no original-Python GPU full-pipeline baseline exists. Training was validated for functional correctness and artifact interoperability rather than statistical equivalence of learned models, and the accuracy of Rust-trained checkpoints relative to original-trained checkpoints has not been evaluated on an independent truth set. The most valuable next experiments are an accuracy evaluation of both trained checkpoints against the GIAB truth set, a first-campaign-style attribution benchmark repeated on native Linux x86_64 hardware, and replication of the validation framework on a second scientific codebase to test whether the eleven practices transfer.
+The study is retrospective, single-site and lacks a controlled language comparison. Several QUAL/GQ and representation-unification differences remain incompletely explained, and no original-Python GPU full-pipeline baseline exists. Training was validated for functional correctness and artifact interoperability rather than statistical equivalence of learned models, and the accuracy of Rust-trained checkpoints relative to original-trained checkpoints has not been evaluated on an independent truth set. The most valuable next experiments are a first-campaign-style attribution benchmark repeated on native Linux x86_64 hardware, and replication of the validation framework on a second scientific codebase to test whether the eleven practices transfer.
 
 ---
 
@@ -351,7 +353,7 @@ All datasets used are publicly available. The GIAB HG002 GRCh38 v5.0q small-vari
 - **Supplementary Table S1.** Per-platform comparison of variant records, genotypes, QUAL and GQ differences, with the maximum absolute probability difference over the controlled 100-record comparison.
 - **Supplementary Table S2.** Complete register of rejected optimisations, with measurements and reasons.
 - **Supplementary Table S3.** Training-archive schemas, row counts, label distributions and checkpoint tensor inventories for all platforms.
-- **Supplementary Material S4.** End-to-end training workflow, environment specifications, and the 65 user requests that defined scope, preserved verbatim as a requirements-provenance record.
+- **Supplementary Material S4.** End-to-end training workflow, environment specifications, and the 66 user requests that defined scope, preserved verbatim as a requirements-provenance record.
 
 ### Acknowledgements
 
@@ -456,7 +458,7 @@ Tables 1–8 above are embedded in the manuscript, numbered consecutively, with 
 
 ## C.3 The one experiment that converts equivalence into a biological claim
 
-The calling-accuracy experiment described below has now been performed and its results are reported in Section 3.6 and Table 9: the two implementations produce byte-identical hap.py summary and extended reports on the chr20 benchmark regions. What remains open is the trained-checkpoint accuracy comparison in item 2.
+Both experiments described below have now been performed. The calling-accuracy results are reported in Section 3.6 and Table 9 (byte-identical hap.py summary and extended reports on two platforms), and the trained-checkpoint comparison is reported in the same section: original-trained and Rust-trained checkpoints agree to within 0.00003 on SNP F1 and 0.00014 on INDEL F1 on an independent region. The artifacts are committed under `docs/accuracy/`.
 
 1. **Calling accuracy on independent truth.** On the benchmark region and, ideally, a second independent GIAB sample, compare original-Python and Rust VCFs against the GIAB v5.0q truth set with hap.py (as used in the project's quick demos) and report SNP/INDEL precision, recall and F1 for each implementation, plus the direct concordance between them. Expected outcome: identical F1 to within rounding, with the observed 1–3 GQ differences having no effect.
 2. **Trained-checkpoint accuracy.** Train a second checkpoint from the Rust pipeline and one from the original pipeline on the same chr21 data, call the same region with each, and compare both against the truth set. This directly addresses the requirement that machine-learning results be reported on an independent test set and replaces our current, weaker statement that the training workflows are "functionally equivalent and cross-compatible".

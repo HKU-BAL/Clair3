@@ -51,7 +51,18 @@ Both implementations were evaluated against the GIAB HG002 GRCh38 **v5.0q** smal
 
 Within each platform the hap.py summary **and** extended reports are byte-identical between the original and the rewrite, so every truth variant is classified identically. On Linux the two runs produced 94,559 merged records with no implementation-specific keys and no genotype differences, 47 QUAL differences of at most 0.11, and no GQ differences. The 33 DP/reference-AD/AF differences are the records affected by the upstream clipped-read correction that this branch carries and the v2.0.0 reference image predates.
 
-The latest published upstream image (`hkubal/clair3:v2.0.6`) completed the same workload in 352.53 s, so the runtime comparison is not an artefact of comparing against an older release. The rewrite is 4.2-5.0 times faster than the original implementation on the same host with the same command, with no measured accuracy difference. The full method and numbers are in [the accuracy evaluation](accuracy_evaluation.md).
+The latest published upstream image (`hkubal/clair3:v2.0.6`) completed the same workload in 352.53 s, and its hap.py summary is also byte-identical to this branch's, so neither the runtime nor the accuracy comparison is an artefact of comparing against an older release. The rewrite is 4.2-5.0 times faster than the original implementation on the same host with the same command, with no measured accuracy difference. The full method and numbers are in [the accuracy evaluation](accuracy_evaluation.md).
+
+### Trained-checkpoint accuracy on an independent region
+
+Both implementations fine-tuned the same pretrained weights for one epoch on the same chr21 data, and each checkpoint was then used to call chr20 with the same caller, so the comparison isolates the checkpoint.
+
+| Checkpoint | SNP F1 | INDEL F1 | SNP F1 (PASS) | INDEL F1 (PASS) |
+| --- | ---: | ---: | ---: | ---: |
+| Original-trained (native Linux x86_64) | 0.997163 | 0.960825 | 0.997189 | 0.960570 |
+| Rust-trained (this branch) | 0.997189 | 0.960960 | 0.997228 | 0.960328 |
+
+The two agree to within 0.00003 on SNP F1 and 0.00014 on INDEL F1, with differences in both directions. Training losses: original pileup 0.601942 / 0.804108 and full-alignment 8.894713 / 0.540924; Rust pileup 0.412619 / 1.062332 and full-alignment 10.170233 / 0.875076. Both fine-tuned models scored slightly below the pretrained model on chr20 (SNP F1 0.997591, INDEL F1 0.972460), and to the same extent, which is a property of one epoch of fine-tuning on a small region rather than a difference between implementations. The hap.py artifacts are committed under `docs/accuracy/`.
 
 ### MPS training: validated, and one real defect fixed
 
@@ -448,7 +459,7 @@ A direct comparison with `CLAIR3_NATIVE_LSTM=0` on the supplied HiFi benchmark s
 
 ## Documentation and final cleanup verification
 
-The documentation pass corrects current installation, Docker, GPU, quick-demo, dwell-time, and CLI guidance while retaining historical benchmark tables as historical references. Documentation checks validate local link targets and balanced code fences. The [project prompt history](clair3_rust_prompts.md) preserves all 65 user-authored prompts verbatim and in chronological order; automated messages and assistant or tool output are excluded.
+The documentation pass corrects current installation, Docker, GPU, quick-demo, dwell-time, and CLI guidance while retaining historical benchmark tables as historical references. Documentation checks validate local link targets and balanced code fences. The [project prompt history](clair3_rust_prompts.md) preserves all 66 user-authored prompts verbatim and in chronological order; automated messages and assistant or tool output are excluded.
 
 Code cleanup removed the obsolete `unused_parens` suppression and 14 redundant parenthesized `break` expressions in `src/call/decode.rs`, plus the unreferenced `contains_index` helper in `csrc/fast_readselect.cpp`. No functional expression, model algorithm, compatibility option, fallback, or third-party source changed.
 

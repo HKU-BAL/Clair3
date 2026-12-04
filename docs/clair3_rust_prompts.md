@@ -1,6 +1,6 @@
 # Clair3-Rust project prompt history
 
-This document records all 65 user-authored prompts from the Clair3-Rust rewrite, optimisation, training-validation, upstream-synchronisation and publication session in chronological order. The text inside each block is verbatim. Automated reminders, goal-mode continuation messages, skill-loading notices, assistant responses and tool output are excluded.
+This document records all 66 user-authored prompts from the Clair3-Rust rewrite, optimisation, training-validation, upstream-synchronisation and publication session in chronological order. The text inside each block is verbatim. Automated reminders, goal-mode continuation messages, skill-loading notices, assistant responses and tool output are excluded.
 
 Each entry carries the local date and time at which the request was received. Prompts 41, 43 and 44 were transcribed from the earlier snapshot of this file: the retained session record stores only the bare reply for them, and the transcription keeps the fuller wording that was recorded at the time. The remaining entries are reproduced directly from the session record.
 
@@ -402,4 +402,10 @@ proceed with all items
 
 ```text
 proceed with all items
+```
+
+## Prompt 66 — 2026-12-04 18:06
+
+```text
+ssh is back, finish all works
 ```

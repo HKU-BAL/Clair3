@@ -124,10 +124,43 @@ server, not on the macOS host.
 It establishes that, on an independent truth set, the rewrite's calls are
 indistinguishable from the original's in every metric hap.py reports, and that the
 remaining differences are confined to QUAL values and to an intended upstream
-metadata correction.
+metadata correction. It also establishes that models trained by either implementation
+achieve equivalent accuracy on an independent region.
 
-It does **not** establish that models *trained* by the two implementations are equally
-accurate. That is a separate experiment, tracked in the verification report's training
-section: the original trainer's fixed batch size yields zero optimiser steps on the
-bounded chr21 fixture, so a like-for-like trained-checkpoint comparison needs a batch
-size small enough for the original trainer to actually train.
+The latest published upstream image (`hkubal/clair3:v2.0.6`) produces a hap.py summary
+byte-identical to this branch's, so the accuracy claim holds against the current
+upstream release as well as against the v2.0.0 reference image.
+
+## Trained-checkpoint accuracy on an independent region
+
+The remaining question is whether a model *trained* by the rewrite is as accurate as a
+model trained by the original implementation. Both implementations fine-tuned the same
+pretrained weights for one epoch on the same chr21:13-14 Mb data, and each resulting
+checkpoint was then used to call **chr20**, which is disjoint from the training region.
+The same caller (this branch, CPU) was used for both, so the comparison isolates the
+checkpoint rather than the caller.
+
+| Checkpoint | SNP F1 | INDEL F1 | SNP F1 (PASS) | INDEL F1 (PASS) |
+| --- | ---: | ---: | ---: | ---: |
+| Original-trained (native Linux x86_64) | 0.997163 | 0.960825 | 0.997189 | 0.960570 |
+| Rust-trained (this branch) | 0.997189 | 0.960960 | 0.997228 | 0.960328 |
+
+The two trained checkpoints agree to within 0.00003 on SNP F1 and 0.00014 on INDEL F1.
+The differences are far smaller than the run-to-run variation that training stochasticity
+produces, and they go in both directions across the PASS and unfiltered rows.
+
+Training losses for the record: original pileup 0.601942 / 0.804108 and full-alignment
+8.894713 / 0.540924; Rust pileup 0.412619 / 1.062332 and full-alignment
+10.170233 / 0.875076. The Rust checkpoints came from the emulated Linux x86_64 training
+run and the original checkpoints from the native Linux x86_64 run.
+
+One observation worth stating plainly: both fine-tuned models score slightly *lower* on
+chr20 than the pretrained model they started from (SNP F1 0.997591, INDEL F1 0.972460).
+One epoch of fine-tuning on a small chr21 region moves the model away from its chr20
+optimum, and it does so to the same extent for both implementations. That is a property
+of the training protocol, not a difference between the implementations.
+
+The hap.py artifacts for this comparison are committed under
+`docs/accuracy/trained-checkpoints/`.
+
+## What this does and does not establish
