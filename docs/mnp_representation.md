@@ -22,6 +22,27 @@ chr15  43600609  .  GT  AG  ...   INFO=...;MERGED_SNV_POS=43600609,43600610
 
 The resulting haplotype is unchanged; only the way it is split into VCF records changes.
 
+## Quick start
+
+Run it as part of Clair3:
+
+```bash
+run_clair3.sh \
+  --bam_fn ... --ref_fn ... --model_path ... --output ... \
+  --haploid_sensitive \
+  --merge_adjacent_snvs
+```
+
+This rewrites `merge_output.vcf.gz` into the MNP representation, keeps the original as
+`merge_output.raw.vcf.gz`, and writes `merge_output.mnp.tsv`. To convert an existing VCF instead,
+use the standalone script:
+
+```bash
+python3 ${CLAIR3_PATH}/clair3.py MergeAdjacentSNVsAsMNP \
+  --vcf_fn merge_output.raw.vcf.gz \
+  --output_fn merge_output.mnp.vcf
+```
+
 ## When merging is performed
 
 A run of SNVs is merged only when the cis/trans ambiguity is resolved:
