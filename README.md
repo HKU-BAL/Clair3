@@ -581,6 +581,14 @@ By default, variants are called on `chr{1..22,X,Y}` and `{1..22,X,Y}`. Override 
     --remove_intermediate_dir         Drop intermediate files when no longer needed.
 ```
 
+**Output representation**
+
+```
+    --merge_adjacent_snvs             Merge adjacent SNVs on the same haplotype into MNP records. Default: disable.
+    --merge_adjacent_snvs_max_gap=INT Max gap between merged SNVs. Default: 0 (strictly adjacent).
+    --merge_adjacent_snvs_force       Also merge unphased heterozygous calls (asserts they are cis).
+```
+
 **GPU / signal-aware**
 
 ```
@@ -725,6 +733,38 @@ docker run -it \
     --enable_variant_calling_at_sequence_head_and_tail
 ```
 
+#### Report adjacent SNVs as MNPs (haploid or single-haplotype regions)
+
+Clair3 calls each position independently, so a substitution that changes several adjacent bases is written as separate SNVs. ClinVar and haplotype-based callers (e.g. DRAGEN) often use a single MNP/delins record instead. To emit the MNP representation:
+
+```bash
+docker run -it \
+  -v ${INPUT_DIR}:${INPUT_DIR} \
+  -v ${OUTPUT_DIR}:${OUTPUT_DIR} \
+  hkubal/clair3:latest \
+  /opt/bin/run_clair3.sh \
+    --bam_fn=${INPUT_DIR}/input.bam \
+    --ref_fn=${INPUT_DIR}/ref.fa \
+    --threads=${THREADS} \
+    --platform=ont \
+    --model_path=/opt/models/${MODEL_NAME} \
+    --output=${OUTPUT_DIR} \
+    --haploid_sensitive \              ## or --haploid_precise
+    --merge_adjacent_snvs
+```
+
+Only unambiguously cis calls are merged (haploid, homozygous-alt, or phased cis sharing the same `PS`). The output files are:
+
+- `merge_output.vcf.gz` — the MNP representation;
+- `merge_output.raw.vcf.gz` — the original Clair3 VCF;
+- `merge_output.mnp.tsv` — mapping from each MNP back to its SNVs.
+
+If phasing produced `phased_merge_output.vcf.gz`, it is rewritten the same way
+(`phased_merge_output.raw.vcf.gz`, `phased_merge_output.mnp.tsv`); its phase sets are what
+allow safe cis merging.
+
+For unphased heterozygous data, add `--merge_adjacent_snvs_force` only if you know the calls are on the same haplotype. See [MNP representation](docs/mnp_representation.md).
+
 ---
 
 ## Advanced Topics
@@ -778,6 +818,40 @@ pypy3 ${CLAIR3_PATH}/clair3.py SwitchZygosityBasedOnSVCalls \
   --sv_vcf_input sniffle2.vcf.gz \
   --vcf_output output.vcf \
   --threads 8
+```
+
+#### `MergeAdjacentSNVsAsMNP`
+
+Given a Clair3 VCF, this module merges runs of adjacent SNVs that lie on the same haplotype
+(haploid calls, homozygous-alt calls, or phased cis calls sharing the same `PS`) into a single
+MNP / delins record — the representation used by ClinVar and by haplotype-based callers such as
+DRAGEN. Unphased heterozygous calls are ambiguous and are left untouched unless `--force` is
+given. QUAL/GQ/DP/AD/AF are set to the minimum over the merged records and `PL` is set to `.`,
+because per-site values cannot be combined into an MNP likelihood; the original positions are
+recorded in `MERGED_SNV_POS`. The output haplotype is unchanged. See
+[MNP representation](docs/mnp_representation.md).
+
+```bash
+python3 ${CLAIR3_PATH}/clair3.py MergeAdjacentSNVsAsMNP \
+  --vcf_fn merge_output.vcf.gz \
+  --output_fn merge_output.mnp.vcf \
+  --mapping_fn merge_output.mnp.tsv
+```
+
+The optional mapping file lists, for every merged MNP, the original SNVs (one row per SNV).
+
+The same step can be enabled in the main workflow with `--merge_adjacent_snvs`. The merged VCF
+replaces `merge_output.vcf.gz` (or `pileup.vcf.gz` with `--pileup_only`), the original is kept
+as `merge_output.raw.vcf.gz` (or `pileup.raw.vcf.gz`), and the mapping is written to
+`merge_output.mnp.tsv` (or `pileup.mnp.tsv`):
+
+```bash
+python3 ${CLAIR3_PATH}/run_clair3.py \
+  ... \
+  --merge_adjacent_snvs
+# optional:
+#   --merge_adjacent_snvs_max_gap 0
+#   --merge_adjacent_snvs_force
 ```
 
 ---
@@ -837,6 +911,8 @@ Clair3 uses **VCF 4.2**. Extra INFO tags distinguish call source:
 - `F` — called by the full-alignment model.
 
 GVCF output is **GATK-compatible** and passes GATK `ValidateVariants`. Clair3 uses `<NON_REF>` (same as GATK), not DeepVariant's `<*>`. Merge with GLNexus — a caller-specific config is [available for download](http://www.bio8.cs.hku.hk/clair3_trio/config/clair3.yml).
+
+Clair3 calls each candidate position independently, so a substitution spanning several adjacent bases is written as adjacent SNVs. To convert to the MNP/delins representation used by ClinVar and haplotype-based callers, see [MNP representation](docs/mnp_representation.md) (or `--merge_adjacent_snvs`).
 
 ### Model Training Guides
 

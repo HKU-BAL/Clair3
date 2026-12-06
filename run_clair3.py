@@ -2,6 +2,7 @@
 import argparse
 import os
 import shlex
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -17,8 +18,9 @@ ERROR = "\033[31m[ERROR]\033[0m"
 WARNING = "\033[33m[WARNING]\033[0m"
 
 
-def add_bool_arg(parser, name, default=False):
-    parser.add_argument(name, nargs="?", const=True, default=default, type=str2bool)
+def add_bool_arg(parser, name, default=False, help=None):
+    parser.add_argument(name, nargs="?", const=True, default=default, type=str2bool,
+                        help=help)
 
 
 def parse_args():
@@ -85,6 +87,18 @@ def parse_args():
     add_bool_arg(parser, "--no_phasing_for_fa", False)
     add_bool_arg(parser, "--haploid_precise", False)
     add_bool_arg(parser, "--haploid_sensitive", False)
+    add_bool_arg(
+        parser, "--merge_adjacent_snvs", False,
+        help=("Post-process the final VCF into MNP records by merging adjacent "
+              "SNVs on the same haplotype (issue #407). The original VCF is "
+              "kept as merge_output.raw.vcf.gz. The gVCF is not modified."))
+    parser.add_argument(
+        "--merge_adjacent_snvs_max_gap", type=int, default=0,
+        help="Maximum gap between merged SNVs (0 = strictly adjacent)")
+    add_bool_arg(
+        parser, "--merge_adjacent_snvs_force", False,
+        help=("Also merge unphased heterozygous calls (asserts they are cis; "
+              "the same GT string is still required)"))
     # Gender-aware calling (issue #66): 'male' applies haploid mode to chrX/chrY,
     # 'female' removes chrY from the contig list. Default keeps current behavior.
     parser.add_argument(
@@ -268,6 +282,54 @@ def tee_command(cmd, log_path):
     process.wait()
     if process.returncode != 0:
         raise SystemExit(process.returncode)
+
+
+def merge_adjacent_snvs_in_output(output_folder, max_gap, force, pileup_only=False):
+    """Rewrite the final VCF(s) into the MNP representation (issue #407).
+
+    In the default mode the final VCF is merge_output.vcf.gz; with --pileup_only
+    it is pileup.vcf.gz. When phasing produced a separate phased VCF
+    (phased_merge_output.vcf.gz), that one is rewritten as well, since its
+    phase information is what allows safe cis merging. For each rewritten file
+    the original is kept as <name>.raw.vcf.gz and the SNV-to-MNP mapping is
+    written to <name>.mnp.tsv. A failure leaves the original output untouched.
+    """
+    if pileup_only:
+        bases = ["pileup"]
+    else:
+        bases = ["merge_output"]
+        if (output_folder / "phased_merge_output.vcf.gz").exists():
+            bases.append("phased_merge_output")
+
+    from postprocess import MergeAdjacentSNVsAsMNP as mnp
+
+    for base in bases:
+        final_vcf = output_folder / (base + ".vcf.gz")
+        if not final_vcf.exists():
+            if base == "merge_output":
+                print(f"{WARNING} --merge_adjacent_snvs: {final_vcf} not found; skipped.")
+            continue
+
+        raw_vcf = output_folder / (base + ".raw.vcf.gz")
+        shutil.copy2(final_vcf, raw_vcf)
+        final_tbi = Path(str(final_vcf) + ".tbi")
+        if final_tbi.exists():
+            shutil.copy2(final_tbi, Path(str(raw_vcf) + ".tbi"))
+
+        plain_vcf = output_folder / (base + ".vcf")
+        mapping = output_folder / (base + ".mnp.tsv")
+        try:
+            merged_runs, _ = mnp.merge_vcf(
+                str(final_vcf), str(plain_vcf), max_gap=max_gap, min_run=2,
+                force=force, mapping_fn=str(mapping))
+            mnp.compress_index_vcf(str(plain_vcf))
+        except Exception as error:
+            print(f"{ERROR} Failed to merge adjacent SNVs into MNPs ({base}): {error}")
+            raise SystemExit(1)
+
+        print(f"[INFO] Merged adjacent SNVs into MNPs ({base}): {merged_runs} run(s)")
+        print(f"[INFO] Original VCF kept as {raw_vcf}")
+        print(f"[INFO] SNV-to-MNP mapping: {mapping}")
 
 
 def main():
@@ -545,6 +607,7 @@ def main():
     print(f"[INFO] ENABLE CALLING SNP CANDIDATES ONLY: {args.call_snp_only}")
     print(f"[INFO] ENABLE PRINTING REFERENCE CALLS: {args.print_ref_calls}")
     print(f"[INFO] ENABLE OUTPUT GVCF: {args.gvcf}")
+    print(f"[INFO] ENABLE MERGE ADJACENT SNVS INTO MNP: {args.merge_adjacent_snvs}")
     print(f"[INFO] ENABLE HAPLOID PRECISE MODE: {args.haploid_precise}")
     print(f"[INFO] ENABLE HAPLOID SENSITIVE MODE: {args.haploid_sensitive}")
     print(f"[INFO] GENDER: {args.gender}")
@@ -636,6 +699,14 @@ def main():
 
     log_path = output_folder / "run_clair3.log"
     tee_command(cmd, log_path)
+
+    if args.merge_adjacent_snvs:
+        merge_adjacent_snvs_in_output(
+            output_folder,
+            args.merge_adjacent_snvs_max_gap,
+            args.merge_adjacent_snvs_force,
+            args.pileup_only,
+        )
 
 
 if __name__ == "__main__":
