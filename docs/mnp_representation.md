@@ -61,6 +61,28 @@ The output is written to `--output_fn` and compressed/indexed with `bgzip`/`tabi
 (`merge_output.mnp.vcf.gz` and `.tbi`). Clair3's default VCF output does not go through this
 step; it is opt-in.
 
+### Running it as part of Clair3
+
+Pass `--merge_adjacent_snvs` to `run_clair3.py`/`run_clair3.sh` to run the step automatically
+after the pipeline finishes:
+
+```bash
+run_clair3.sh \
+  --bam_fn ... --ref_fn ... --model_path ... --output ... \
+  --merge_adjacent_snvs
+```
+
+When enabled:
+
+- `merge_output.vcf.gz` becomes the merged (MNP) representation (with `--pileup_only`,
+  `pileup.vcf.gz` is used instead);
+- the original VCF is kept as `merge_output.raw.vcf.gz` (or `pileup.raw.vcf.gz`) and `.tbi`;
+- the SNV-to-MNP mapping is written to `merge_output.mnp.tsv` (or `pileup.mnp.tsv`);
+- the gVCF output (`merge_output.gvcf.gz`) is **not** modified.
+
+Optional companions: `--merge_adjacent_snvs_max_gap` (default 0) and
+`--merge_adjacent_snvs_force` (default off).
+
 ## Field semantics
 
 Per-site values cannot be combined into an MNP likelihood without re-genotyping, so the merged

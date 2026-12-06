@@ -800,6 +800,20 @@ python3 ${CLAIR3_PATH}/clair3.py MergeAdjacentSNVsAsMNP \
 
 The optional mapping file lists, for every merged MNP, the original SNVs (one row per SNV).
 
+The same step can be enabled in the main workflow with `--merge_adjacent_snvs`. The merged VCF
+replaces `merge_output.vcf.gz` (or `pileup.vcf.gz` with `--pileup_only`), the original is kept
+as `merge_output.raw.vcf.gz` (or `pileup.raw.vcf.gz`), and the mapping is written to
+`merge_output.mnp.tsv` (or `pileup.mnp.tsv`):
+
+```bash
+python3 ${CLAIR3_PATH}/run_clair3.py \
+  ... \
+  --merge_adjacent_snvs
+# optional:
+#   --merge_adjacent_snvs_max_gap 0
+#   --merge_adjacent_snvs_force
+```
+
 ---
 
 ## Reference
