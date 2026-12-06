@@ -759,6 +759,10 @@ Only unambiguously cis calls are merged (haploid, homozygous-alt, or phased cis 
 - `merge_output.raw.vcf.gz` — the original Clair3 VCF;
 - `merge_output.mnp.tsv` — mapping from each MNP back to its SNVs.
 
+If phasing produced `phased_merge_output.vcf.gz`, it is rewritten the same way
+(`phased_merge_output.raw.vcf.gz`, `phased_merge_output.mnp.tsv`); its phase sets are what
+allow safe cis merging.
+
 For unphased heterozygous data, add `--merge_adjacent_snvs_force` only if you know the calls are on the same haplotype. See [MNP representation](docs/mnp_representation.md).
 
 ---

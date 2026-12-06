@@ -97,8 +97,12 @@ When enabled:
 
 - `merge_output.vcf.gz` becomes the merged (MNP) representation (with `--pileup_only`,
   `pileup.vcf.gz` is used instead);
-- the original VCF is kept as `merge_output.raw.vcf.gz` (or `pileup.raw.vcf.gz`) and `.tbi`;
-- the SNV-to-MNP mapping is written to `merge_output.mnp.tsv` (or `pileup.mnp.tsv`);
+- if phasing produced `phased_merge_output.vcf.gz`, that file is rewritten the same way — its
+  phase sets are what allow safe cis merging;
+- the original VCF is kept as `merge_output.raw.vcf.gz` (or `pileup.raw.vcf.gz`,
+  `phased_merge_output.raw.vcf.gz`) and `.tbi`;
+- the SNV-to-MNP mapping is written to `merge_output.mnp.tsv` (or `pileup.mnp.tsv`,
+  `phased_merge_output.mnp.tsv`);
 - the gVCF output (`merge_output.gvcf.gz`) is **not** modified.
 
 Optional companions: `--merge_adjacent_snvs_max_gap` (default 0) and

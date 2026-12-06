@@ -285,41 +285,51 @@ def tee_command(cmd, log_path):
 
 
 def merge_adjacent_snvs_in_output(output_folder, max_gap, force, pileup_only=False):
-    """Rewrite the final VCF into the MNP representation (issue #407).
+    """Rewrite the final VCF(s) into the MNP representation (issue #407).
 
     In the default mode the final VCF is merge_output.vcf.gz; with --pileup_only
-    it is pileup.vcf.gz. The original VCF is kept as <name>.raw.vcf.gz, and the
-    SNV-to-MNP mapping is written to <name>.mnp.tsv. A failure leaves the
-    original output untouched.
+    it is pileup.vcf.gz. When phasing produced a separate phased VCF
+    (phased_merge_output.vcf.gz), that one is rewritten as well, since its
+    phase information is what allows safe cis merging. For each rewritten file
+    the original is kept as <name>.raw.vcf.gz and the SNV-to-MNP mapping is
+    written to <name>.mnp.tsv. A failure leaves the original output untouched.
     """
-    base = "pileup" if pileup_only else "merge_output"
-    final_vcf = output_folder / (base + ".vcf.gz")
-    if not final_vcf.exists():
-        print(f"{WARNING} --merge_adjacent_snvs: {final_vcf} not found; skipped.")
-        return
+    if pileup_only:
+        bases = ["pileup"]
+    else:
+        bases = ["merge_output"]
+        if (output_folder / "phased_merge_output.vcf.gz").exists():
+            bases.append("phased_merge_output")
 
     from postprocess import MergeAdjacentSNVsAsMNP as mnp
 
-    raw_vcf = output_folder / (base + ".raw.vcf.gz")
-    shutil.copy2(final_vcf, raw_vcf)
-    final_tbi = Path(str(final_vcf) + ".tbi")
-    if final_tbi.exists():
-        shutil.copy2(final_tbi, Path(str(raw_vcf) + ".tbi"))
+    for base in bases:
+        final_vcf = output_folder / (base + ".vcf.gz")
+        if not final_vcf.exists():
+            if base == "merge_output":
+                print(f"{WARNING} --merge_adjacent_snvs: {final_vcf} not found; skipped.")
+            continue
 
-    plain_vcf = output_folder / (base + ".vcf")
-    mapping = output_folder / (base + ".mnp.tsv")
-    try:
-        merged_runs, _ = mnp.merge_vcf(
-            str(final_vcf), str(plain_vcf), max_gap=max_gap, min_run=2,
-            force=force, mapping_fn=str(mapping))
-        mnp.compress_index_vcf(str(plain_vcf))
-    except Exception as error:
-        print(f"{ERROR} Failed to merge adjacent SNVs into MNPs: {error}")
-        raise SystemExit(1)
+        raw_vcf = output_folder / (base + ".raw.vcf.gz")
+        shutil.copy2(final_vcf, raw_vcf)
+        final_tbi = Path(str(final_vcf) + ".tbi")
+        if final_tbi.exists():
+            shutil.copy2(final_tbi, Path(str(raw_vcf) + ".tbi"))
 
-    print(f"[INFO] Merged adjacent SNVs into MNPs: {merged_runs} run(s)")
-    print(f"[INFO] Original VCF kept as {raw_vcf}")
-    print(f"[INFO] SNV-to-MNP mapping: {mapping}")
+        plain_vcf = output_folder / (base + ".vcf")
+        mapping = output_folder / (base + ".mnp.tsv")
+        try:
+            merged_runs, _ = mnp.merge_vcf(
+                str(final_vcf), str(plain_vcf), max_gap=max_gap, min_run=2,
+                force=force, mapping_fn=str(mapping))
+            mnp.compress_index_vcf(str(plain_vcf))
+        except Exception as error:
+            print(f"{ERROR} Failed to merge adjacent SNVs into MNPs ({base}): {error}")
+            raise SystemExit(1)
+
+        print(f"[INFO] Merged adjacent SNVs into MNPs ({base}): {merged_runs} run(s)")
+        print(f"[INFO] Original VCF kept as {raw_vcf}")
+        print(f"[INFO] SNV-to-MNP mapping: {mapping}")
 
 
 def main():
