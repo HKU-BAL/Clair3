@@ -753,7 +753,7 @@ docker run -it \
     --merge_adjacent_snvs
 ```
 
-Only unambiguously cis calls are merged (haploid, homozygous-alt, or phased cis sharing the same `PS`). The output files are:
+Only unambiguously cis calls are merged (haploid, homozygous-alt, or phased cis sharing the same `PS`). To merge heterozygous runs safely, enable final-output phasing as well (`--enable_phasing`, or `--use_whatshap_for_final_output_phasing`); otherwise the final VCF is unphased and only homozygous-alt runs are merged. The output files are:
 
 - `merge_output.vcf.gz` — the MNP representation;
 - `merge_output.raw.vcf.gz` — the original Clair3 VCF;

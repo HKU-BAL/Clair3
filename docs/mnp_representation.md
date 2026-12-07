@@ -108,6 +108,10 @@ When enabled:
 Optional companions: `--merge_adjacent_snvs_max_gap` (default 0) and
 `--merge_adjacent_snvs_force` (default off).
 
+To merge heterozygous runs safely, enable final-output phasing as well
+(`--enable_phasing`, or `--use_whatshap_for_final_output_phasing`); otherwise the final VCF is
+unphased and only homozygous-alt runs are merged.
+
 ## Field semantics
 
 Per-site values cannot be combined into an MNP likelihood without re-genotyping, so the merged
