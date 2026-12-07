@@ -88,15 +88,16 @@ def parse_args():
     add_bool_arg(parser, "--haploid_precise", False)
     add_bool_arg(parser, "--haploid_sensitive", False)
     add_bool_arg(
-        parser, "--merge_adjacent_snvs", False,
+        parser, "--merge_adjacent_snvs_into_mnv", False,
         help=("Post-process the final VCF into MNP records by merging adjacent "
               "SNVs on the same haplotype (issue #407). The original VCF is "
-              "kept as merge_output.raw.vcf.gz. The gVCF is not modified."))
+              "kept as merge_output.before_merging_snvs_into_mnp.vcf.gz. "
+              "The gVCF is not modified."))
     parser.add_argument(
-        "--merge_adjacent_snvs_max_gap", type=int, default=0,
+        "--mnv_max_gap", type=int, default=0,
         help="Maximum gap between merged SNVs (0 = strictly adjacent)")
     add_bool_arg(
-        parser, "--merge_adjacent_snvs_force", False,
+        parser, "--mnv_force", False,
         help=("Also merge unphased heterozygous calls (asserts they are cis; "
               "the same GT string is still required)"))
     # Gender-aware calling (issue #66): 'male' applies haploid mode to chrX/chrY,
@@ -284,15 +285,16 @@ def tee_command(cmd, log_path):
         raise SystemExit(process.returncode)
 
 
-def merge_adjacent_snvs_in_output(output_folder, max_gap, force, pileup_only=False):
+def merge_adjacent_snvs_into_mnv_in_output(output_folder, max_gap, force, pileup_only=False):
     """Rewrite the final VCF(s) into the MNP representation (issue #407).
 
     In the default mode the final VCF is merge_output.vcf.gz; with --pileup_only
     it is pileup.vcf.gz. When phasing produced a separate phased VCF
     (phased_merge_output.vcf.gz), that one is rewritten as well, since its
     phase information is what allows safe cis merging. For each rewritten file
-    the original is kept as <name>.raw.vcf.gz and the SNV-to-MNP mapping is
-    written to <name>.mnp.tsv. A failure leaves the original output untouched.
+    the original is kept as <name>.before_merging_snvs_into_mnp.vcf.gz and the
+    SNV-to-MNP mapping is written to <name>.mnp_list.tsv. A failure leaves the
+    original output untouched.
     """
     if pileup_only:
         bases = ["pileup"]
@@ -307,17 +309,17 @@ def merge_adjacent_snvs_in_output(output_folder, max_gap, force, pileup_only=Fal
         final_vcf = output_folder / (base + ".vcf.gz")
         if not final_vcf.exists():
             if base == "merge_output":
-                print(f"{WARNING} --merge_adjacent_snvs: {final_vcf} not found; skipped.")
+                print(f"{WARNING} --merge_adjacent_snvs_into_mnv: {final_vcf} not found; skipped.")
             continue
 
-        raw_vcf = output_folder / (base + ".raw.vcf.gz")
+        raw_vcf = output_folder / (base + ".before_merging_snvs_into_mnp.vcf.gz")
         shutil.copy2(final_vcf, raw_vcf)
         final_tbi = Path(str(final_vcf) + ".tbi")
         if final_tbi.exists():
             shutil.copy2(final_tbi, Path(str(raw_vcf) + ".tbi"))
 
         plain_vcf = output_folder / (base + ".vcf")
-        mapping = output_folder / (base + ".mnp.tsv")
+        mapping = output_folder / (base + ".mnp_list.tsv")
         try:
             merged_runs, _ = mnp.merge_vcf(
                 str(final_vcf), str(plain_vcf), max_gap=max_gap, min_run=2,
@@ -607,7 +609,7 @@ def main():
     print(f"[INFO] ENABLE CALLING SNP CANDIDATES ONLY: {args.call_snp_only}")
     print(f"[INFO] ENABLE PRINTING REFERENCE CALLS: {args.print_ref_calls}")
     print(f"[INFO] ENABLE OUTPUT GVCF: {args.gvcf}")
-    print(f"[INFO] ENABLE MERGE ADJACENT SNVS INTO MNP: {args.merge_adjacent_snvs}")
+    print(f"[INFO] ENABLE MERGE ADJACENT SNVS INTO MNP: {args.merge_adjacent_snvs_into_mnv}")
     print(f"[INFO] ENABLE HAPLOID PRECISE MODE: {args.haploid_precise}")
     print(f"[INFO] ENABLE HAPLOID SENSITIVE MODE: {args.haploid_sensitive}")
     print(f"[INFO] GENDER: {args.gender}")
@@ -700,11 +702,11 @@ def main():
     log_path = output_folder / "run_clair3.log"
     tee_command(cmd, log_path)
 
-    if args.merge_adjacent_snvs:
-        merge_adjacent_snvs_in_output(
+    if args.merge_adjacent_snvs_into_mnv:
+        merge_adjacent_snvs_into_mnv_in_output(
             output_folder,
-            args.merge_adjacent_snvs_max_gap,
-            args.merge_adjacent_snvs_force,
+            args.mnv_max_gap,
+            args.mnv_force,
             args.pileup_only,
         )
 

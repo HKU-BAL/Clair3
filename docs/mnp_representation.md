@@ -30,16 +30,16 @@ Run it as part of Clair3:
 run_clair3.sh \
   --bam_fn ... --ref_fn ... --model_path ... --output ... \
   --haploid_sensitive \
-  --merge_adjacent_snvs
+  --merge_adjacent_snvs_into_mnv
 ```
 
 This rewrites `merge_output.vcf.gz` into the MNP representation, keeps the original as
-`merge_output.raw.vcf.gz`, and writes `merge_output.mnp.tsv`. To convert an existing VCF instead,
+`merge_output.before_merging_snvs_into_mnp.vcf.gz`, and writes `merge_output.mnp_list.tsv`. To convert an existing VCF instead,
 use the standalone script:
 
 ```bash
 python3 ${CLAIR3_PATH}/clair3.py MergeAdjacentSNVsAsMNP \
-  --vcf_fn merge_output.raw.vcf.gz \
+  --vcf_fn merge_output.before_merging_snvs_into_mnp.vcf.gz \
   --output_fn merge_output.mnp.vcf
 ```
 
@@ -75,7 +75,7 @@ python3 ${CLAIR3_PATH}/clair3.py MergeAdjacentSNVsAsMNP \
   [--max_gap 0] \
   [--min_run 2] \
   [--force] \
-  [--mapping_fn merge_output.mnp.tsv]
+  [--mapping_fn merge_output.mnp_list.tsv]
 ```
 
 The output is written to `--output_fn` and compressed/indexed with `bgzip`/`tabix`
@@ -84,13 +84,13 @@ step; it is opt-in.
 
 ### Running it as part of Clair3
 
-Pass `--merge_adjacent_snvs` to `run_clair3.py`/`run_clair3.sh` to run the step automatically
+Pass `--merge_adjacent_snvs_into_mnv` to `run_clair3.py`/`run_clair3.sh` to run the step automatically
 after the pipeline finishes:
 
 ```bash
 run_clair3.sh \
   --bam_fn ... --ref_fn ... --model_path ... --output ... \
-  --merge_adjacent_snvs
+  --merge_adjacent_snvs_into_mnv
 ```
 
 When enabled:
@@ -99,14 +99,24 @@ When enabled:
   `pileup.vcf.gz` is used instead);
 - if phasing produced `phased_merge_output.vcf.gz`, that file is rewritten the same way — its
   phase sets are what allow safe cis merging;
-- the original VCF is kept as `merge_output.raw.vcf.gz` (or `pileup.raw.vcf.gz`,
-  `phased_merge_output.raw.vcf.gz`) and `.tbi`;
-- the SNV-to-MNP mapping is written to `merge_output.mnp.tsv` (or `pileup.mnp.tsv`,
-  `phased_merge_output.mnp.tsv`);
+- the original VCF is kept as `merge_output.before_merging_snvs_into_mnp.vcf.gz` (or `pileup.before_merging_snvs_into_mnp.vcf.gz`,
+  `phased_merge_output.before_merging_snvs_into_mnp.vcf.gz`) and `.tbi`;
+- the SNV-to-MNP mapping is written to `merge_output.mnp_list.tsv` (or `pileup.mnp_list.tsv`,
+  `phased_merge_output.mnp_list.tsv`);
 - the gVCF output (`merge_output.gvcf.gz`) is **not** modified.
 
-Optional companions: `--merge_adjacent_snvs_max_gap` (default 0) and
-`--merge_adjacent_snvs_force` (default off).
+Optional companions: `--mnv_max_gap` (default 0) and
+`--mnv_force` (default off).
+
+Both this step and final-output phasing are **off by default**. The recommended combination for
+clinical/database matching is:
+
+```bash
+run_clair3.sh \
+  --bam_fn ... --ref_fn ... --model_path ... --output ... \
+  --enable_phasing \
+  --merge_adjacent_snvs_into_mnv
+```
 
 To merge heterozygous runs safely, enable final-output phasing as well
 (`--enable_phasing`, or `--use_whatshap_for_final_output_phasing`); otherwise the final VCF is
