@@ -276,6 +276,7 @@ def merge_vcf(vcf_fn, output_fn, max_gap=0, min_run=2, force=False, mapping_fn=N
 
     run = []
     blocked_until = 0  # 1-based inclusive end of the last non-SNV record
+    current_chrom = None
 
     with open(output_fn, "w") as out:
         def write_raw(raw):
@@ -327,6 +328,12 @@ def merge_vcf(vcf_fn, output_fn, max_gap=0, min_run=2, force=False, mapping_fn=N
                 records_written += 1
                 continue
             record = Record(fields, line)
+            if record.chrom != current_chrom:
+                # Positions restart on every chromosome; an indel on an
+                # earlier chromosome must not block SNVs here.
+                flush_run()
+                current_chrom = record.chrom
+                blocked_until = 0
             mergeable = record.is_mergeable_snv() and not multi_sample
 
             if not mergeable:

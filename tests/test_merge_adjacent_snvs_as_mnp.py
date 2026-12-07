@@ -13,14 +13,15 @@ HEADER = (
 
 
 def var_line(pos, ref, alt, gt, qual="30", filt="PASS", gq="30", dp="20",
-             ad="10,10", af="0.5", pl="30,0,30", ps=None, info="P"):
+             ad="10,10", af="0.5", pl="30,0,30", ps=None, info="P",
+             chrom="chr1"):
     keys = ["GT", "GQ", "DP", "AD", "AF", "PL"]
     values = [gt, gq, dp, ad, af, pl]
     if ps is not None:
         keys.append("PS")
         values.append(ps)
     return "\t".join([
-        "chr1", str(pos), ".", ref, alt, qual, filt, info,
+        chrom, str(pos), ".", ref, alt, qual, filt, info,
         ":".join(keys), ":".join(values),
     ]) + "\n"
 
@@ -175,6 +176,21 @@ class MergeAdjacentSNVsAsMNPTest(unittest.TestCase):
         ])
         self.assertEqual(merged, 0)
         self.assertEqual(len(records), 3)
+
+    def test_indel_on_earlier_chromosome_does_not_block_later_ones(self):
+        deletion = "\t".join([
+            "chr1", "1", ".", "A" * 20, "A", ".", "PASS", ".", "GT", "1/1",
+        ]) + "\n"
+        merged, records = self.merge([
+            deletion,
+            var_line(10, "A", "G", "1/1", chrom="chr2"),
+            var_line(11, "C", "T", "1/1", chrom="chr2"),
+        ])
+        self.assertEqual(merged, 1)
+        self.assertEqual(len(records), 2)
+        self.assertEqual(records[1][0], "chr2")
+        self.assertEqual(records[1][3], "AC")
+        self.assertEqual(records[1][4], "GT")
 
     def test_single_snv_is_unchanged(self):
         merged, records = self.merge([var_line(100, "A", "G", "1")])
