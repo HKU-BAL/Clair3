@@ -108,6 +108,23 @@ When enabled:
 Optional companions: `--mnv_max_gap` (default 0) and
 `--mnv_force` (default off).
 
+### Choosing the VCF for downstream use
+
+The merged VCF is **not** "MNP-only": unmerged loci are still written as ordinary SNVs/indels.
+The difference is that **merged loci no longer have per-SNV records**.
+
+| Downstream task | Use | Why |
+|---|---|---|
+| Per-SNV matching/annotation (ClinVar SNV entries, gnomAD, legacy tools) | original (`merge_output.before_merging_snvs_into_mnp.vcf.gz`) | merged loci have no per-SNV records |
+| QC / IGV / per-base review | original | per-base view |
+| ClinVar delins/MNV matching, HGVS, joint codon consequence | merged (`merge_output.vcf.gz`) | event-level record |
+| DRAGEN / haplotype-caller comparison | merged | compact MNV/delins representation |
+| Both views needed | keep both + `merge_output.mnp_list.tsv` | mapping links MNP back to SNVs |
+
+In the HG003 validation, merging gained 37 ClinVar MNV matches but dropped 689 per-SNV ClinVar
+IDs (62 of them replaced by 31 MNV IDs; the rest mostly benign/unclassified). Keeping the original
+VCF and the mapping file makes per-SNV annotation recoverable.
+
 Both this step and final-output phasing are **off by default**. The recommended combination for
 clinical/database matching is:
 

@@ -763,6 +763,17 @@ If phasing produced `phased_merge_output.vcf.gz`, it is rewritten the same way
 (`phased_merge_output.before_merging_snvs_into_mnp.vcf.gz`, `phased_merge_output.mnp_list.tsv`); its phase sets are what
 allow safe cis merging.
 
+**Which VCF should downstream tools use?**
+
+- Use `merge_output.before_merging_snvs_into_mnp.vcf.gz` when the downstream matches or annotates
+  **one SNV record at a time** (ClinVar SNV entries, gnomAD frequencies, legacy tools, QC/IGV).
+  Merged loci no longer have per-SNV records in the MNP VCF.
+- Use `merge_output.vcf.gz` when the downstream expects or benefits from **MNV/delins records**
+  (ClinVar delins/MNV entries, HGVS reporting, joint codon consequences, DRAGEN/haplotype-caller
+  comparison). It still contains all unmerged SNVs; only the merged loci change representation.
+- If both views are needed, keep both files; `merge_output.mnp_list.tsv` maps each MNP back to
+  its original SNVs.
+
 For unphased heterozygous data, add `--mnv_force` only if you know the calls are on the same haplotype. See [MNP representation](docs/mnp_representation.md).
 
 ---
