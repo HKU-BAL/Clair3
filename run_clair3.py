@@ -91,7 +91,7 @@ def parse_args():
         parser, "--merge_adjacent_snps_into_mnp", False,
         help=("Post-process the final VCF into MNP records by merging adjacent "
               "SNPs on the same haplotype (issue #407). The original VCF is "
-              "kept as merge_output.before_merging_snvs_into_mnp.vcf.gz. "
+              "kept as merge_output.before_merging_snps_into_mnp.vcf.gz. "
               "The gVCF is not modified."))
     parser.add_argument(
         "--bp_allowed_between_snps_for_merging_into_mnp", type=int, default=0,
@@ -292,8 +292,8 @@ def merge_adjacent_snps_into_mnp_in_output(output_folder, max_gap, force, pileup
     it is pileup.vcf.gz. When phasing produced a separate phased VCF
     (phased_merge_output.vcf.gz), that one is rewritten as well, since its
     phase information is what allows safe cis merging. For each rewritten file
-    the original is kept as <name>.before_merging_snvs_into_mnp.vcf.gz and the
-    SNV-to-MNP mapping is written to <name>.mnp_list.tsv. A failure leaves the
+    the original is kept as <name>.before_merging_snps_into_mnp.vcf.gz and the
+    SNP-to-MNP mapping is written to <name>.mnp_list.tsv. A failure leaves the
     original output untouched.
     """
     if pileup_only:
@@ -303,7 +303,7 @@ def merge_adjacent_snps_into_mnp_in_output(output_folder, max_gap, force, pileup
         if (output_folder / "phased_merge_output.vcf.gz").exists():
             bases.append("phased_merge_output")
 
-    from postprocess import MergeAdjacentSNVsAsMNP as mnp
+    from postprocess import MergeAdjacentSNPsAsMNP as mnp
 
     for base in bases:
         final_vcf = output_folder / (base + ".vcf.gz")
@@ -312,7 +312,7 @@ def merge_adjacent_snps_into_mnp_in_output(output_folder, max_gap, force, pileup
                 print(f"{WARNING} --merge_adjacent_snps_into_mnp: {final_vcf} not found; skipped.")
             continue
 
-        raw_vcf = output_folder / (base + ".before_merging_snvs_into_mnp.vcf.gz")
+        raw_vcf = output_folder / (base + ".before_merging_snps_into_mnp.vcf.gz")
         shutil.copy2(final_vcf, raw_vcf)
         final_tbi = Path(str(final_vcf) + ".tbi")
         if final_tbi.exists():
@@ -326,12 +326,12 @@ def merge_adjacent_snps_into_mnp_in_output(output_folder, max_gap, force, pileup
                 force=force, mapping_fn=str(mapping))
             mnp.compress_index_vcf(str(plain_vcf))
         except Exception as error:
-            print(f"{ERROR} Failed to merge adjacent SNVs into MNPs ({base}): {error}")
+            print(f"{ERROR} Failed to merge adjacent SNPs into MNPs ({base}): {error}")
             raise SystemExit(1)
 
-        print(f"[INFO] Merged adjacent SNVs into MNPs ({base}): {merged_runs} run(s)")
+        print(f"[INFO] Merged adjacent SNPs into MNPs ({base}): {merged_runs} run(s)")
         print(f"[INFO] Original VCF kept as {raw_vcf}")
-        print(f"[INFO] SNV-to-MNP mapping: {mapping}")
+        print(f"[INFO] SNP-to-MNP mapping: {mapping}")
 
 
 def main():

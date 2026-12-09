@@ -1,12 +1,12 @@
-# MNP representation: merging adjacent SNVs
+# MNP representation: merging adjacent SNPs
 
 Clair3 calls each candidate position independently, so a substitution that changes several
-adjacent bases on one haplotype is reported as a run of neighbouring SNVs. Databases and
+adjacent bases on one haplotype is reported as a run of neighbouring SNPs. Databases and
 haplotype-based callers (ClinVar, DRAGEN, GATK HaplotypeCaller, ...) often use a single
 **MNP** (multi-nucleotide polymorphism) or **delins** record instead. The two representations
 describe the same haplotype and VCF allows both.
 
-`postprocess/MergeAdjacentSNVsAsMNP.py` converts Clair3's primitive representation into the
+`postprocess/MergeAdjacentSNPsAsMNP.py` converts Clair3's primitive representation into the
 compact one, as an **optional, representation-only** post-processing step.
 
 Example (chr15:43600609–43600610, `GT` → `AG`):
@@ -17,7 +17,7 @@ chr15  43600609  .  G   A   ...
 chr15  43600610  .  T   G   ...
 
 # after
-chr15  43600609  .  GT  AG  ...   INFO=...;MERGED_SNV_POS=43600609,43600610
+chr15  43600609  .  GT  AG  ...   INFO=...;MERGED_SNP_POS=43600609,43600610
 ```
 
 The resulting haplotype is unchanged; only the way it is split into VCF records changes.
@@ -38,18 +38,18 @@ run_clair3.sh \
 are off by default.
 
 This rewrites `merge_output.vcf.gz` into the MNP representation, keeps the original as
-`merge_output.before_merging_snvs_into_mnp.vcf.gz`, and writes `merge_output.mnp_list.tsv`. To convert an existing VCF instead,
+`merge_output.before_merging_snps_into_mnp.vcf.gz`, and writes `merge_output.mnp_list.tsv`. To convert an existing VCF instead,
 use the standalone script:
 
 ```bash
-python3 ${CLAIR3_PATH}/clair3.py MergeAdjacentSNVsAsMNP \
-  --vcf_fn merge_output.before_merging_snvs_into_mnp.vcf.gz \
+python3 ${CLAIR3_PATH}/clair3.py MergeAdjacentSNPsAsMNP \
+  --vcf_fn merge_output.before_merging_snps_into_mnp.vcf.gz \
   --output_fn merge_output.mnp.vcf
 ```
 
 ## When merging is performed
 
-A run of SNVs is merged only when the cis/trans ambiguity is resolved:
+A run of SNPs is merged only when the cis/trans ambiguity is resolved:
 
 | Call | Merged |
 |---|---|
@@ -75,7 +75,7 @@ haplotype — the VCF haplotype itself is identical, but a trans pair would be m
 Basic invocation:
 
 ```bash
-python3 ${CLAIR3_PATH}/clair3.py MergeAdjacentSNVsAsMNP \
+python3 ${CLAIR3_PATH}/clair3.py MergeAdjacentSNPsAsMNP \
   --vcf_fn merge_output.vcf.gz \
   --output_fn merge_output.mnp.vcf
 ```
@@ -112,9 +112,9 @@ When enabled:
   `pileup.vcf.gz` is used instead);
 - if phasing produced `phased_merge_output.vcf.gz`, that file is rewritten the same way — its
   phase sets are what allow safe cis merging;
-- the original VCF is kept as `merge_output.before_merging_snvs_into_mnp.vcf.gz` (or `pileup.before_merging_snvs_into_mnp.vcf.gz`,
-  `phased_merge_output.before_merging_snvs_into_mnp.vcf.gz`) and `.tbi`;
-- the SNV-to-MNP mapping is written to `merge_output.mnp_list.tsv` (or `pileup.mnp_list.tsv`,
+- the original VCF is kept as `merge_output.before_merging_snps_into_mnp.vcf.gz` (or `pileup.before_merging_snps_into_mnp.vcf.gz`,
+  `phased_merge_output.before_merging_snps_into_mnp.vcf.gz`) and `.tbi`;
+- the SNP-to-MNP mapping is written to `merge_output.mnp_list.tsv` (or `pileup.mnp_list.tsv`,
   `phased_merge_output.mnp_list.tsv`);
 - the gVCF output (`merge_output.gvcf.gz`) is **not** modified.
 
@@ -123,20 +123,20 @@ Optional companions: `--bp_allowed_between_snps_for_merging_into_mnp` (default 0
 
 ### Choosing the VCF for downstream use
 
-The merged VCF is **not** "MNP-only": unmerged loci are still written as ordinary SNVs/indels.
-The difference is that **merged loci no longer have per-SNV records**.
+The merged VCF is **not** "MNP-only": unmerged loci are still written as ordinary SNPs/indels.
+The difference is that **merged loci no longer have per-SNP records**.
 
 | Downstream task | Use | Why |
 |---|---|---|
-| Per-SNV matching/annotation (ClinVar SNV entries, gnomAD, legacy tools) | original (`merge_output.before_merging_snvs_into_mnp.vcf.gz`) | merged loci have no per-SNV records |
+| Per-SNP matching/annotation (ClinVar SNP entries, gnomAD, legacy tools) | original (`merge_output.before_merging_snps_into_mnp.vcf.gz`) | merged loci have no per-SNP records |
 | QC / IGV / per-base review | original | per-base view |
 | ClinVar delins/MNP matching, HGVS, joint codon consequence | merged (`merge_output.vcf.gz`) | event-level record |
 | DRAGEN / haplotype-caller comparison | merged | compact MNP/delins representation |
-| Both views needed | keep both + `merge_output.mnp_list.tsv` | mapping links MNP back to SNVs |
+| Both views needed | keep both + `merge_output.mnp_list.tsv` | mapping links MNP back to SNPs |
 
-In the HG003 validation, merging gained 37 ClinVar MNP matches but dropped 689 per-SNV ClinVar
+In the HG003 validation, merging gained 37 ClinVar MNP matches but dropped 689 per-SNP ClinVar
 IDs (62 of them replaced by 31 MNP IDs; the rest mostly benign/unclassified). Keeping the original
-VCF and the mapping file makes per-SNV annotation recoverable.
+VCF and the mapping file makes per-SNP annotation recoverable.
 
 Both this step and final-output phasing are **off by default**. The recommended combination for
 clinical/database matching is:
@@ -159,8 +159,8 @@ record uses conservative values:
 
 | Field | Value |
 |---|---|
-| `REF`/`ALT` | concatenation of the merged SNVs |
-| `POS` | position of the first SNV |
+| `REF`/`ALT` | concatenation of the merged SNPs |
+| `POS` | position of the first SNP |
 | `GT` | the shared genotype (`1`, `1/1`, `0\|1`, ...) |
 | `QUAL`, `GQ`, `DP` | minimum over the merged records |
 | `AD` | per-allele minimum |
@@ -168,7 +168,7 @@ record uses conservative values:
 | `PL` | `.` (per-site likelihoods cannot be combined) |
 | `PS`/`HP` | kept when consistent, otherwise `.` |
 | `FILTER` | unchanged (all records must share it) |
-| `INFO` | first record's INFO plus `MERGED_SNV_POS` |
+| `INFO` | first record's INFO plus `MERGED_SNP_POS` |
 
 `DP` and `AD` are upper bounds for the full-span support (reads covering only part of the MNP
 are not distinguished by per-site counts). If you need exact values for the merged allele,
@@ -176,10 +176,10 @@ re-genotype from the BAM after merging.
 
 ## Mapping file
 
-With `--mapping_fn`, a TSV maps each merged MNP back to the original SNVs (one row per SNV):
+With `--mapping_fn`, a TSV maps each merged MNP back to the original SNPs (one row per SNP):
 
 ```
-#MNP_CHROM  MNP_POS   MNP_REF  MNP_ALT  MNP_GT  SNV_CHROM  SNV_POS   SNV_REF  SNV_ALT  SNV_QUAL  SNV_FILTER
+#MNP_CHROM  MNP_POS   MNP_REF  MNP_ALT  MNP_GT  SNP_CHROM  SNP_POS   SNP_REF  SNP_ALT  SNP_QUAL  SNP_FILTER
 chr15       43600609  GT       AG       1       chr15      43600609  G        A        32.94     PASS
 chr15       43600609  GT       AG       1       chr15      43600610  T        G        110       PASS
 ```

@@ -1,9 +1,9 @@
-"""Regression tests for MergeAdjacentSNVsAsMNP (issue #407)."""
+"""Regression tests for MergeAdjacentSNPsAsMNP (issue #407)."""
 import os
 import tempfile
 import unittest
 
-from postprocess import MergeAdjacentSNVsAsMNP as mnp
+from postprocess import MergeAdjacentSNPsAsMNP as mnp
 
 HEADER = (
     "##fileformat=VCFv4.2\n"
@@ -52,7 +52,7 @@ def apply_variants(reference, offset, records):
     return "".join(result)
 
 
-class MergeAdjacentSNVsAsMNPTest(unittest.TestCase):
+class MergeAdjacentSNPsAsMNPTest(unittest.TestCase):
     def setUp(self):
         self.directory = tempfile.TemporaryDirectory()
         self.addCleanup(self.directory.cleanup)
@@ -67,7 +67,7 @@ class MergeAdjacentSNVsAsMNPTest(unittest.TestCase):
                                   min_run=min_run, force=force, mapping_fn=mapping)
         return merged, read_records(self.output)
 
-    def test_haploid_adjacent_snvs_are_merged(self):
+    def test_haploid_adjacent_snps_are_merged(self):
         merged, records = self.merge([
             var_line(100, "A", "G", "1", qual="30", gq="30", dp="20", ad="0,20", af="1.0"),
             var_line(101, "C", "T", "1", qual="40", gq="35", dp="18", ad="0,18", af="1.0"),
@@ -86,9 +86,9 @@ class MergeAdjacentSNVsAsMNPTest(unittest.TestCase):
         self.assertEqual(sample["AD"], "0,18")
         self.assertEqual(sample["AF"], "1")
         self.assertEqual(sample["PL"], ".")
-        self.assertIn("MERGED_SNV_POS=100,101", fields[7])
+        self.assertIn("MERGED_SNP_POS=100,101", fields[7])
 
-    def test_homozygous_alt_adjacent_snvs_are_merged(self):
+    def test_homozygous_alt_adjacent_snps_are_merged(self):
         merged, records = self.merge([
             var_line(100, "A", "G", "1/1"),
             var_line(101, "C", "T", "1/1"),
@@ -168,10 +168,10 @@ class MergeAdjacentSNVsAsMNPTest(unittest.TestCase):
         self.assertEqual(merged, 0)
         self.assertEqual(len(records), 2)
 
-    def test_indel_between_snvs_blocks_merging(self):
+    def test_indel_between_snps_blocks_merging(self):
         merged, records = self.merge([
             var_line(100, "A", "G", "1"),
-            var_line(101, "C", "CA", "1"),   # insertion, not a mergeable SNV
+            var_line(101, "C", "CA", "1"),   # insertion, not a mergeable SNP
             var_line(102, "G", "T", "1"),
         ])
         self.assertEqual(merged, 0)
@@ -192,13 +192,13 @@ class MergeAdjacentSNVsAsMNPTest(unittest.TestCase):
         self.assertEqual(records[1][3], "AC")
         self.assertEqual(records[1][4], "GT")
 
-    def test_single_snv_is_unchanged(self):
+    def test_single_snp_is_unchanged(self):
         merged, records = self.merge([var_line(100, "A", "G", "1")])
         self.assertEqual(merged, 0)
         self.assertEqual(len(records), 1)
         self.assertEqual(records[0][3], "A")
 
-    def test_multiallelic_snv_is_not_merged(self):
+    def test_multiallelic_snp_is_not_merged(self):
         merged, records = self.merge([
             var_line(100, "A", "G,T", "1/2"),
             var_line(101, "C", "T", "1"),
@@ -206,7 +206,7 @@ class MergeAdjacentSNVsAsMNPTest(unittest.TestCase):
         self.assertEqual(merged, 0)
         self.assertEqual(len(records), 2)
 
-    def test_mapping_file_lists_original_snvs(self):
+    def test_mapping_file_lists_original_snps(self):
         mapping = os.path.join(self.root, "map.tsv")
         self.merge([
             var_line(100, "A", "G", "1"),
@@ -215,7 +215,7 @@ class MergeAdjacentSNVsAsMNPTest(unittest.TestCase):
         with open(mapping) as handle:
             rows = [line.rstrip("\n").split("\t") for line in handle]
         self.assertEqual(rows[0][0], "#MNP_CHROM")
-        self.assertEqual(len(rows), 3)  # header + 2 SNVs
+        self.assertEqual(len(rows), 3)  # header + 2 SNPs
         self.assertEqual([row[6] for row in rows[1:]], ["100", "101"])
         self.assertEqual({row[1] for row in rows[1:]}, {"100"})
         self.assertEqual({row[3] for row in rows[1:]}, {"GT"})
