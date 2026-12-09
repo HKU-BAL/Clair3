@@ -417,7 +417,8 @@ def main():
     parser.add_argument("--max_gap", type=int, default=0,
                         help="Maximum gap between merged SNPs (0 = strictly adjacent)")
     parser.add_argument("--min_run", type=int, default=2,
-                        help="Minimum number of SNPs in a merged run")
+                        help=("Only merge runs with at least this many SNPs (default 2; "
+                              "raise it to leave shorter runs unmerged)"))
     parser.add_argument("--force", action="store_true",
                         help="Also merge unphased/ambiguous calls (same GT required)")
     parser.add_argument("--mapping_fn", type=str, default=None,

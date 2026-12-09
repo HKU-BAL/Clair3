@@ -49,6 +49,10 @@ python3 ${CLAIR3_PATH}/clair3.py MergeAdjacentSNPsAsMNP \
 
 ## When merging is performed
 
+A **run** is a maximal set of mergeable SNPs on one chromosome that are adjacent within
+`--max_gap` and share the same genotype class and `FILTER` (and `PS` for phased calls). Runs
+shorter than `--min_run` (default 2) are left as individual SNPs.
+
 A run of SNPs is merged only when the cis/trans ambiguity is resolved:
 
 | Call | Merged |
@@ -85,7 +89,7 @@ Optional arguments:
 | Option | Meaning |
 |---|---|
 | `--max_gap N` | Allow up to `N` unchanged bases between merged SNPs (default 0 = strictly adjacent). |
-| `--min_run N` | Minimum number of SNPs in a merged run (default 2). |
+| `--min_run N` | Only merge runs containing at least `N` SNPs (default 2; set to 3 or more to leave 2-SNP runs unmerged). |
 | `--force` | Also merge unphased heterozygous calls (asserts they are cis; the same GT string is still required). |
 | `--mapping_fn FILE` | Write a TSV mapping each MNP back to its original SNPs. |
 
