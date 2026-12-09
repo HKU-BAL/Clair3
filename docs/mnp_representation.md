@@ -134,9 +134,13 @@ The difference is that **merged loci no longer have per-SNP records**.
 | DRAGEN / haplotype-caller comparison | merged | compact MNP/delins representation |
 | Both views needed | keep both + `merge_output.mnp_list.tsv` | mapping links MNP back to SNPs |
 
-In the HG003 validation, merging gained 37 ClinVar MNP matches but dropped 689 per-SNP ClinVar
-IDs (62 of them replaced by 31 MNP IDs; the rest mostly benign/unclassified). Keeping the original
-VCF and the mapping file makes per-SNP annotation recoverable.
+In the HG003 validation, merging added 37 ClinVar MNP matches. It also removed 689 per-SNP
+ClinVar IDs, because those SNP records were merged into MNPs — the variants remain in the MNP
+records; only the per-SNP records and their IDs disappear. Of the 689 IDs, 62 were at 31 loci that
+gained an MNP ID instead; the other 627 had no MNP counterpart. All 689 were benign/likely benign
+(569), unclassified/not provided (116), VUS (3) or conflicting (1); none were pathogenic or likely
+pathogenic. HG003 is a healthy sample, so a patient sample could still have a pathogenic per-SNP
+ID at a merged locus; the original VCF and the mapping file make per-SNP annotation recoverable.
 
 Both this step and final-output phasing are **off by default**. The recommended combination for
 clinical/database matching is:
