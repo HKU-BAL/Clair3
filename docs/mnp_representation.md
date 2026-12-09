@@ -54,9 +54,9 @@ python3 ${CLAIR3_PATH}/clair3.py MergeAdjacentSNPsAsMNP \
 
 ## When merging is performed
 
-A **run** is a maximal set of mergeable SNPs on one chromosome that are adjacent within
-`--max_gap` and share the same genotype class and `FILTER` (and `PS` for phased calls). Runs
-shorter than `--min_run` (default 2) are left as individual SNPs.
+A **run** is a maximal set of mergeable SNPs on one chromosome that are strictly adjacent and
+share the same genotype class and `FILTER` (and `PS` for phased calls). Runs shorter than
+`--min_run` (default 2) are left as individual SNPs.
 
 A run of SNPs is merged only when the cis/trans ambiguity is resolved:
 
@@ -72,12 +72,14 @@ A run of SNPs is merged only when the cis/trans ambiguity is resolved:
 | a deletion/insertion or another overlapping record in between | no |
 | different `FILTER` values | no |
 
-Records are merged only when they are **strictly adjacent** by default (`--max_gap 0`); use
-`--max_gap N` to tolerate up to `N` unchanged bases between them.
+Only **strictly adjacent** SNPs are merged. A padding mode for SNPs separated by unchanged bases
+is not yet available; it will be added in a future release.
 
 `--force` additionally merges unphased heterozygous calls (it asserts that they are cis); the
 merged record keeps the shared GT string. Use it only when you know the calls are on the same
-haplotype — the VCF haplotype itself is identical, but a trans pair would be misrepresented.
+haplotype. For example, if two adjacent heterozygous SNPs are in trans (`0|1` at one and `1|0` at
+the other), `--force` would merge them into a single MNP and lose the trans configuration; the
+resulting record would no longer represent the two chromosomes correctly.
 
 ## Usage
 
@@ -93,7 +95,6 @@ Optional arguments:
 
 | Option | Meaning |
 |---|---|
-| `--max_gap N` | Allow up to `N` unchanged bases between merged SNPs (default 0 = strictly adjacent). |
 | `--min_run N` | Only merge runs containing at least `N` SNPs (default 2; set to 3 or more to leave 2-SNP runs unmerged). |
 | `--force` | Also merge unphased heterozygous calls (asserts they are cis; the same GT string is still required). |
 | `--mapping_fn FILE` | Write a TSV mapping each MNP back to its original SNPs. |
@@ -101,6 +102,11 @@ Optional arguments:
 The output is written to `--output_fn` and compressed/indexed with `bgzip`/`tabix`
 (`merge_output.mnp.vcf.gz` and `.tbi`). Clair3's default VCF output does not go through this
 step; it is opt-in.
+
+**Note:** the standalone script and `run_clair3` use different option names. The standalone
+options above (`--min_run`, `--force`, `--mapping_fn`) are not exposed by `run_clair3`; in the
+main workflow, use `--merge_adjacent_snps_into_mnp` and
+`--force_merging_unphased_snps_into_mnp`.
 
 ### Running it as part of Clair3
 
@@ -129,8 +135,13 @@ When enabled:
   `phased_merge_output.mnp_list.tsv`);
 - the gVCF output (`merge_output.gvcf.gz`) is **not** modified.
 
-Optional companions: `--bp_allowed_between_snps_for_merging_into_mnp` (default 0) and
-`--force_merging_unphased_snps_into_mnp` (default off).
+When phasing is enabled, the pipeline writes both `merge_output.vcf.gz` (unphased final) and
+`phased_merge_output.vcf.gz` (phased final); both are rewritten. Use
+`phased_merge_output.vcf.gz` for phasing-aware downstream, and `merge_output.vcf.gz` otherwise.
+With `--pileup_only`, the same applies to `pileup.vcf.gz`,
+`pileup.before_merging_snps_into_mnp.vcf.gz` and `pileup.mnp_list.tsv`.
+
+Optional companion: `--force_merging_unphased_snps_into_mnp` (default off).
 
 ### Choosing the VCF for downstream use
 
@@ -189,6 +200,10 @@ record uses conservative values:
 are not distinguished by per-site counts). If you need exact values for the merged allele,
 re-genotype from the BAM after merging.
 
+For example, if two SNPs have `QUAL` 50 and 30, the merged record gets `QUAL` 30. `PL` is set to
+`.` because each `PL` triple is a per-site likelihood; combining them into a joint MNP likelihood
+would require re-genotyping the full allele.
+
 ## Mapping file
 
 With `--mapping_fn`, a TSV maps each merged MNP back to the original SNPs (one row per SNP):
@@ -198,6 +213,15 @@ With `--mapping_fn`, a TSV maps each merged MNP back to the original SNPs (one r
 chr15       43600609  GT       AG       1       chr15      43600609  G        A        32.94     PASS
 chr15       43600609  GT       AG       1       chr15      43600610  T        G        110       PASS
 ```
+
+| Column | Meaning |
+|---|---|
+| `MNP_CHROM`, `MNP_POS`, `MNP_REF`, `MNP_ALT`, `MNP_GT` | coordinates and genotype of the merged MNP |
+| `SNP_CHROM`, `SNP_POS`, `SNP_REF`, `SNP_ALT` | the original SNP |
+| `SNP_QUAL`, `SNP_FILTER` | original per-SNP values |
+
+There is one row per original SNP, so the MNP columns repeat. Use this file to project per-SNP
+annotations onto the MNP or to split it back into SNPs.
 
 ## Notes
 

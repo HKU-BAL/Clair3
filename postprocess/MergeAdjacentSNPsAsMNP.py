@@ -266,6 +266,10 @@ def merge_vcf(vcf_fn, output_fn, max_gap=0, min_run=2, force=False, mapping_fn=N
 
     Returns (merged_runs, total_records, output_records).
     """
+    if max_gap != 0:
+        raise ValueError(
+            "max_gap > 0 is not supported yet: the merged REF/ALT would omit the "
+            "unchanged bases between the SNPs. Only strictly adjacent SNPs can be merged.")
     header = []
     records_written = 0
     merged_runs = 0
@@ -414,8 +418,7 @@ def main():
                         help="Input VCF (.vcf or .vcf.gz)")
     parser.add_argument("--output_fn", type=str, required=True,
                         help="Output VCF path; a .gz suffix is added if missing")
-    parser.add_argument("--max_gap", type=int, default=0,
-                        help="Maximum gap between merged SNPs (0 = strictly adjacent)")
+    parser.add_argument("--max_gap", type=int, default=0, help=argparse.SUPPRESS)
     parser.add_argument("--min_run", type=int, default=2,
                         help=("Only merge runs with at least this many SNPs (default 2; "
                               "raise it to leave shorter runs unmerged)"))
@@ -425,8 +428,9 @@ def main():
                         help="Optional TSV mapping from merged MNP back to its SNPs")
     args = parser.parse_args()
 
-    if args.max_gap < 0:
-        sys.exit("[ERROR] --max_gap must be >= 0")
+    if args.max_gap != 0:
+        sys.exit("[ERROR] --max_gap > 0 is not supported yet; only strictly adjacent "
+                 "SNPs can be merged")
     if args.min_run < 2:
         sys.exit("[ERROR] --min_run must be >= 2")
 

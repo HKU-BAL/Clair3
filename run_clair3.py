@@ -95,7 +95,7 @@ def parse_args():
               "The gVCF is not modified."))
     parser.add_argument(
         "--bp_allowed_between_snps_for_merging_into_mnp", type=int, default=0,
-        help="Maximum number of bases allowed between merged SNPs (0 = strictly adjacent)")
+        help=argparse.SUPPRESS)
     add_bool_arg(
         parser, "--force_merging_unphased_snps_into_mnp", False,
         help=("Also merge unphased heterozygous calls (asserts they are cis; "
@@ -336,6 +336,9 @@ def merge_adjacent_snps_into_mnp_in_output(output_folder, max_gap, force, pileup
 
 def main():
     args = parse_args()
+    if args.bp_allowed_between_snps_for_merging_into_mnp != 0:
+        sys.exit("[ERROR] --bp_allowed_between_snps_for_merging_into_mnp > 0 is not "
+                 "supported yet; only strictly adjacent SNPs can be merged")
 
     # --gender female: if chrY/Y is explicitly requested via --ctg_name, warn that it
     # will be removed from the contig list (non-fatal). The actual removal happens in

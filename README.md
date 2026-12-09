@@ -585,8 +585,6 @@ By default, variants are called on `chr{1..22,X,Y}` and `{1..22,X,Y}`. Override 
 
 ```
     --merge_adjacent_snps_into_mnp    Merge adjacent SNPs on the same haplotype into MNP records. Default: disable.
-    --bp_allowed_between_snps_for_merging_into_mnp=INT
-                                      Max bases allowed between merged SNPs. Default: 0 (strictly adjacent).
     --force_merging_unphased_snps_into_mnp
                                       Also merge unphased heterozygous calls (asserts they are cis).
 ```
@@ -763,7 +761,9 @@ docker run -it \
 
 If phasing produced `phased_merge_output.vcf.gz`, it is rewritten the same way
 (`phased_merge_output.before_merging_snps_into_mnp.vcf.gz`, `phased_merge_output.mnp_list.tsv`); its phase sets are what
-allow safe cis merging.
+allow safe cis merging. When phasing is enabled, both `merge_output.vcf.gz` (unphased final) and
+`phased_merge_output.vcf.gz` (phased final) are rewritten; use the phased file for
+phasing-aware downstream.
 
 **Which VCF should downstream tools use?**
 
@@ -864,7 +864,6 @@ python3 ${CLAIR3_PATH}/run_clair3.py \
   --enable_phasing \
   --merge_adjacent_snps_into_mnp
 # optional:
-#   --bp_allowed_between_snps_for_merging_into_mnp 0
 #   --force_merging_unphased_snps_into_mnp
 ```
 

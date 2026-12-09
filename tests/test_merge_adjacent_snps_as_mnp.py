@@ -150,15 +150,15 @@ class MergeAdjacentSNPsAsMNPTest(unittest.TestCase):
         self.assertEqual(merged, 0)
         self.assertEqual(len(records), 2)
 
-    def test_gap(self):
+    def test_nonzero_max_gap_is_rejected(self):
+        # Padding for unchanged bases is not implemented yet; merging with a gap
+        # would produce a REF/ALT that does not match the reference span.
         lines = [
             var_line(100, "A", "G", "1"),
             var_line(102, "C", "T", "1"),
         ]
-        merged, _ = self.merge(lines, max_gap=0)
-        self.assertEqual(merged, 0)
-        merged, _ = self.merge(lines, max_gap=1)
-        self.assertEqual(merged, 1)
+        with self.assertRaises(ValueError):
+            self.merge(lines, max_gap=1)
 
     def test_filter_mismatch_is_not_merged(self):
         merged, records = self.merge([
