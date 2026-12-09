@@ -584,9 +584,11 @@ By default, variants are called on `chr{1..22,X,Y}` and `{1..22,X,Y}`. Override 
 **Output representation**
 
 ```
-    --merge_adjacent_snvs_into_mnv_into_mnv    Merge adjacent SNVs on the same haplotype into MNP records. Default: disable.
-    --mnv_max_gap=INT                 Max gap between merged SNVs. Default: 0 (strictly adjacent).
-    --mnv_force                       Also merge unphased heterozygous calls (asserts they are cis).
+    --merge_adjacent_snps_into_mnp    Merge adjacent SNPs on the same haplotype into MNP records. Default: disable.
+    --bp_allowed_between_snps_for_merging_into_mnp=INT
+                                      Max bases allowed between merged SNPs. Default: 0 (strictly adjacent).
+    --force_merging_unphased_snps_into_mnp
+                                      Also merge unphased heterozygous calls (asserts they are cis).
 ```
 
 **GPU / signal-aware**
@@ -749,11 +751,11 @@ docker run -it \
     --platform=ont \
     --model_path=/opt/models/${MODEL_NAME} \
     --output=${OUTPUT_DIR} \
-    --haploid_sensitive \              ## or --haploid_precise
-    --merge_adjacent_snvs_into_mnv
+    --enable_phasing \
+    --merge_adjacent_snps_into_mnp
 ```
 
-Only unambiguously cis calls are merged (haploid, homozygous-alt, or phased cis sharing the same `PS`). Both this option and final-output phasing are **off by default**; the recommended combination for clinical/database matching is `--enable_phasing --merge_adjacent_snvs_into_mnv`. Without final-output phasing the final VCF is unphased, so only homozygous-alt runs are merged. The output files are:
+`--enable_phasing` is recommended so phased cis heterozygous runs can be merged; `--haploid_sensitive` is only for haploid samples and is not required for this step. Only unambiguously cis calls are merged (haploid, homozygous-alt, or phased cis sharing the same `PS`). Both this option and final-output phasing are **off by default**; the recommended combination for clinical/database matching is `--enable_phasing --merge_adjacent_snps_into_mnp`. Without final-output phasing the final VCF is unphased, so only homozygous-alt runs are merged. The output files are:
 
 - `merge_output.vcf.gz` — the MNP representation;
 - `merge_output.before_merging_snvs_into_mnp.vcf.gz` — the original Clair3 VCF;
@@ -768,13 +770,13 @@ allow safe cis merging.
 - Use `merge_output.before_merging_snvs_into_mnp.vcf.gz` when the downstream matches or annotates
   **one SNV record at a time** (ClinVar SNV entries, gnomAD frequencies, legacy tools, QC/IGV).
   Merged loci no longer have per-SNV records in the MNP VCF.
-- Use `merge_output.vcf.gz` when the downstream expects or benefits from **MNV/delins records**
-  (ClinVar delins/MNV entries, HGVS reporting, joint codon consequences, DRAGEN/haplotype-caller
+- Use `merge_output.vcf.gz` when the downstream expects or benefits from **MNP/delins records**
+  (ClinVar delins/MNP entries, HGVS reporting, joint codon consequences, DRAGEN/haplotype-caller
   comparison). It still contains all unmerged SNVs; only the merged loci change representation.
 - If both views are needed, keep both files; `merge_output.mnp_list.tsv` maps each MNP back to
   its original SNVs.
 
-For unphased heterozygous data, add `--mnv_force` only if you know the calls are on the same haplotype. See [MNP representation](docs/mnp_representation.md).
+For unphased heterozygous data, add `--force_merging_unphased_snps_into_mnp` only if you know the calls are on the same haplotype. See [MNP representation](docs/mnp_representation.md).
 
 ---
 
@@ -851,7 +853,7 @@ python3 ${CLAIR3_PATH}/clair3.py MergeAdjacentSNVsAsMNP \
 
 The optional mapping file lists, for every merged MNP, the original SNVs (one row per SNV).
 
-The same step can be enabled in the main workflow with `--merge_adjacent_snvs_into_mnv`. The merged VCF
+The same step can be enabled in the main workflow with `--merge_adjacent_snps_into_mnp`. The merged VCF
 replaces `merge_output.vcf.gz` (or `pileup.vcf.gz` with `--pileup_only`), the original is kept
 as `merge_output.before_merging_snvs_into_mnp.vcf.gz` (or `pileup.before_merging_snvs_into_mnp.vcf.gz`), and the mapping is written to
 `merge_output.mnp_list.tsv` (or `pileup.mnp_list.tsv`):
@@ -859,10 +861,11 @@ as `merge_output.before_merging_snvs_into_mnp.vcf.gz` (or `pileup.before_merging
 ```bash
 python3 ${CLAIR3_PATH}/run_clair3.py \
   ... \
-  --merge_adjacent_snvs_into_mnv
+  --enable_phasing \
+  --merge_adjacent_snps_into_mnp
 # optional:
-#   --mnv_max_gap 0
-#   --mnv_force
+#   --bp_allowed_between_snps_for_merging_into_mnp 0
+#   --force_merging_unphased_snps_into_mnp
 ```
 
 ---
@@ -923,7 +926,7 @@ Clair3 uses **VCF 4.2**. Extra INFO tags distinguish call source:
 
 GVCF output is **GATK-compatible** and passes GATK `ValidateVariants`. Clair3 uses `<NON_REF>` (same as GATK), not DeepVariant's `<*>`. Merge with GLNexus — a caller-specific config is [available for download](http://www.bio8.cs.hku.hk/clair3_trio/config/clair3.yml).
 
-Clair3 calls each candidate position independently, so a substitution spanning several adjacent bases is written as adjacent SNVs. To convert to the MNP/delins representation used by ClinVar and haplotype-based callers, see [MNP representation](docs/mnp_representation.md) (or `--merge_adjacent_snvs_into_mnv`).
+Clair3 calls each candidate position independently, so a substitution spanning several adjacent bases is written as adjacent SNVs. To convert to the MNP/delins representation used by ClinVar and haplotype-based callers, see [MNP representation](docs/mnp_representation.md) (or `--merge_adjacent_snps_into_mnp`).
 
 ### Model Training Guides
 

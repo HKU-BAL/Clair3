@@ -29,9 +29,13 @@ Run it as part of Clair3:
 ```bash
 run_clair3.sh \
   --bam_fn ... --ref_fn ... --model_path ... --output ... \
-  --haploid_sensitive \
-  --merge_adjacent_snvs_into_mnv
+  --enable_phasing \
+  --merge_adjacent_snps_into_mnp
 ```
+
+`--enable_phasing` is recommended so phased cis heterozygous runs can be merged;
+`--haploid_sensitive` is only for haploid samples and is not required for this step. Both options
+are off by default.
 
 This rewrites `merge_output.vcf.gz` into the MNP representation, keeps the original as
 `merge_output.before_merging_snvs_into_mnp.vcf.gz`, and writes `merge_output.mnp_list.tsv`. To convert an existing VCF instead,
@@ -68,15 +72,22 @@ haplotype — the VCF haplotype itself is identical, but a trans pair would be m
 
 ## Usage
 
+Basic invocation:
+
 ```bash
 python3 ${CLAIR3_PATH}/clair3.py MergeAdjacentSNVsAsMNP \
   --vcf_fn merge_output.vcf.gz \
-  --output_fn merge_output.mnp.vcf \
-  [--max_gap 0] \
-  [--min_run 2] \
-  [--force] \
-  [--mapping_fn merge_output.mnp_list.tsv]
+  --output_fn merge_output.mnp.vcf
 ```
+
+Optional arguments:
+
+| Option | Meaning |
+|---|---|
+| `--max_gap N` | Allow up to `N` unchanged bases between merged SNPs (default 0 = strictly adjacent). |
+| `--min_run N` | Minimum number of SNPs in a merged run (default 2). |
+| `--force` | Also merge unphased heterozygous calls (asserts they are cis; the same GT string is still required). |
+| `--mapping_fn FILE` | Write a TSV mapping each MNP back to its original SNPs. |
 
 The output is written to `--output_fn` and compressed/indexed with `bgzip`/`tabix`
 (`merge_output.mnp.vcf.gz` and `.tbi`). Clair3's default VCF output does not go through this
@@ -84,13 +95,15 @@ step; it is opt-in.
 
 ### Running it as part of Clair3
 
-Pass `--merge_adjacent_snvs_into_mnv` to `run_clair3.py`/`run_clair3.sh` to run the step automatically
-after the pipeline finishes:
+Pass `--merge_adjacent_snps_into_mnp` to `run_clair3.py`/`run_clair3.sh` to run the step
+automatically after the pipeline finishes. Final-output phasing (`--enable_phasing`) is
+recommended so phased cis heterozygous runs can be merged:
 
 ```bash
 run_clair3.sh \
   --bam_fn ... --ref_fn ... --model_path ... --output ... \
-  --merge_adjacent_snvs_into_mnv
+  --enable_phasing \
+  --merge_adjacent_snps_into_mnp
 ```
 
 When enabled:
@@ -105,8 +118,8 @@ When enabled:
   `phased_merge_output.mnp_list.tsv`);
 - the gVCF output (`merge_output.gvcf.gz`) is **not** modified.
 
-Optional companions: `--mnv_max_gap` (default 0) and
-`--mnv_force` (default off).
+Optional companions: `--bp_allowed_between_snps_for_merging_into_mnp` (default 0) and
+`--force_merging_unphased_snps_into_mnp` (default off).
 
 ### Choosing the VCF for downstream use
 
@@ -117,12 +130,12 @@ The difference is that **merged loci no longer have per-SNV records**.
 |---|---|---|
 | Per-SNV matching/annotation (ClinVar SNV entries, gnomAD, legacy tools) | original (`merge_output.before_merging_snvs_into_mnp.vcf.gz`) | merged loci have no per-SNV records |
 | QC / IGV / per-base review | original | per-base view |
-| ClinVar delins/MNV matching, HGVS, joint codon consequence | merged (`merge_output.vcf.gz`) | event-level record |
-| DRAGEN / haplotype-caller comparison | merged | compact MNV/delins representation |
+| ClinVar delins/MNP matching, HGVS, joint codon consequence | merged (`merge_output.vcf.gz`) | event-level record |
+| DRAGEN / haplotype-caller comparison | merged | compact MNP/delins representation |
 | Both views needed | keep both + `merge_output.mnp_list.tsv` | mapping links MNP back to SNVs |
 
-In the HG003 validation, merging gained 37 ClinVar MNV matches but dropped 689 per-SNV ClinVar
-IDs (62 of them replaced by 31 MNV IDs; the rest mostly benign/unclassified). Keeping the original
+In the HG003 validation, merging gained 37 ClinVar MNP matches but dropped 689 per-SNV ClinVar
+IDs (62 of them replaced by 31 MNP IDs; the rest mostly benign/unclassified). Keeping the original
 VCF and the mapping file makes per-SNV annotation recoverable.
 
 Both this step and final-output phasing are **off by default**. The recommended combination for
@@ -132,7 +145,7 @@ clinical/database matching is:
 run_clair3.sh \
   --bam_fn ... --ref_fn ... --model_path ... --output ... \
   --enable_phasing \
-  --merge_adjacent_snvs_into_mnv
+  --merge_adjacent_snps_into_mnp
 ```
 
 To merge heterozygous runs safely, enable final-output phasing as well

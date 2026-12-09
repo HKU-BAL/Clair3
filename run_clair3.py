@@ -88,16 +88,16 @@ def parse_args():
     add_bool_arg(parser, "--haploid_precise", False)
     add_bool_arg(parser, "--haploid_sensitive", False)
     add_bool_arg(
-        parser, "--merge_adjacent_snvs_into_mnv", False,
+        parser, "--merge_adjacent_snps_into_mnp", False,
         help=("Post-process the final VCF into MNP records by merging adjacent "
-              "SNVs on the same haplotype (issue #407). The original VCF is "
+              "SNPs on the same haplotype (issue #407). The original VCF is "
               "kept as merge_output.before_merging_snvs_into_mnp.vcf.gz. "
               "The gVCF is not modified."))
     parser.add_argument(
-        "--mnv_max_gap", type=int, default=0,
-        help="Maximum gap between merged SNVs (0 = strictly adjacent)")
+        "--bp_allowed_between_snps_for_merging_into_mnp", type=int, default=0,
+        help="Maximum number of bases allowed between merged SNPs (0 = strictly adjacent)")
     add_bool_arg(
-        parser, "--mnv_force", False,
+        parser, "--force_merging_unphased_snps_into_mnp", False,
         help=("Also merge unphased heterozygous calls (asserts they are cis; "
               "the same GT string is still required)"))
     # Gender-aware calling (issue #66): 'male' applies haploid mode to chrX/chrY,
@@ -285,7 +285,7 @@ def tee_command(cmd, log_path):
         raise SystemExit(process.returncode)
 
 
-def merge_adjacent_snvs_into_mnv_in_output(output_folder, max_gap, force, pileup_only=False):
+def merge_adjacent_snps_into_mnp_in_output(output_folder, max_gap, force, pileup_only=False):
     """Rewrite the final VCF(s) into the MNP representation (issue #407).
 
     In the default mode the final VCF is merge_output.vcf.gz; with --pileup_only
@@ -309,7 +309,7 @@ def merge_adjacent_snvs_into_mnv_in_output(output_folder, max_gap, force, pileup
         final_vcf = output_folder / (base + ".vcf.gz")
         if not final_vcf.exists():
             if base == "merge_output":
-                print(f"{WARNING} --merge_adjacent_snvs_into_mnv: {final_vcf} not found; skipped.")
+                print(f"{WARNING} --merge_adjacent_snps_into_mnp: {final_vcf} not found; skipped.")
             continue
 
         raw_vcf = output_folder / (base + ".before_merging_snvs_into_mnp.vcf.gz")
@@ -609,7 +609,7 @@ def main():
     print(f"[INFO] ENABLE CALLING SNP CANDIDATES ONLY: {args.call_snp_only}")
     print(f"[INFO] ENABLE PRINTING REFERENCE CALLS: {args.print_ref_calls}")
     print(f"[INFO] ENABLE OUTPUT GVCF: {args.gvcf}")
-    print(f"[INFO] ENABLE MERGE ADJACENT SNVS INTO MNP: {args.merge_adjacent_snvs_into_mnv}")
+    print(f"[INFO] ENABLE MERGE ADJACENT SNPS INTO MNP: {args.merge_adjacent_snps_into_mnp}")
     print(f"[INFO] ENABLE HAPLOID PRECISE MODE: {args.haploid_precise}")
     print(f"[INFO] ENABLE HAPLOID SENSITIVE MODE: {args.haploid_sensitive}")
     print(f"[INFO] GENDER: {args.gender}")
@@ -702,11 +702,11 @@ def main():
     log_path = output_folder / "run_clair3.log"
     tee_command(cmd, log_path)
 
-    if args.merge_adjacent_snvs_into_mnv:
-        merge_adjacent_snvs_into_mnv_in_output(
+    if args.merge_adjacent_snps_into_mnp:
+        merge_adjacent_snps_into_mnp_in_output(
             output_folder,
-            args.mnv_max_gap,
-            args.mnv_force,
+            args.bp_allowed_between_snps_for_merging_into_mnp,
+            args.force_merging_unphased_snps_into_mnp,
             args.pileup_only,
         )
 
