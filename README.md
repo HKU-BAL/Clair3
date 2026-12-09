@@ -755,7 +755,7 @@ docker run -it \
     --merge_adjacent_snps_into_mnp
 ```
 
-`--enable_phasing` is recommended so phased cis heterozygous runs can be merged; `--haploid_sensitive` is only for haploid samples and is not required for this step. Only unambiguously cis calls are merged (haploid, homozygous-alt, or phased cis sharing the same `PS`). Both this option and final-output phasing are **off by default**; the recommended combination for clinical/database matching is `--enable_phasing --merge_adjacent_snps_into_mnp`. Without final-output phasing the final VCF is unphased, so only homozygous-alt runs are merged. The output files are:
+`--enable_phasing` is recommended: it writes phased genotypes (`0|1`/`1|0`) and `PS`, which lets the merge step combine phased cis heterozygous runs. Without it, heterozygous SNPs remain `0/1`, cis/trans cannot be distinguished, and only homozygous-alt runs are merged (HG003: 23,063 unphased vs 57,833 phased). `--haploid_sensitive` is only for haploid samples and is not required for this step. Only unambiguously cis calls are merged (haploid, homozygous-alt, or phased cis sharing the same `PS`). Both this option and final-output phasing are **off by default**; the recommended combination for clinical/database matching is `--enable_phasing --merge_adjacent_snps_into_mnp`. Without final-output phasing the final VCF is unphased, so only homozygous-alt runs are merged. The output files are:
 
 - `merge_output.vcf.gz` — the MNP representation;
 - `merge_output.before_merging_snps_into_mnp.vcf.gz` — the original Clair3 VCF;

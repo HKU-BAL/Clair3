@@ -33,9 +33,14 @@ run_clair3.sh \
   --merge_adjacent_snps_into_mnp
 ```
 
-`--enable_phasing` is recommended so phased cis heterozygous runs can be merged;
-`--haploid_sensitive` is only for haploid samples and is not required for this step. Both options
-are off by default.
+`--enable_phasing` is recommended. It runs final-output phasing (WhatsHap) and writes the final VCF
+with phased genotypes (`0|1`/`1|0`) and phase sets (`PS`). The merge step only combines calls when
+the cis/trans orientation is known: without phasing, heterozygous adjacent SNPs are written as
+`0/1`, so the tool cannot tell whether they lie on the same haplotype (cis, mergeable) or on
+different haplotypes (trans, must stay separate), and leaves them unmerged — only homozygous-alt
+runs are merged. With phasing, phased cis runs that share a `PS` can be merged safely. On HG003
+this raised the safe merge count from 23,063 (unphased) to 57,833 (phased). `--haploid_sensitive`
+is only for haploid samples and is not required for this step; both options are off by default.
 
 This rewrites `merge_output.vcf.gz` into the MNP representation, keeps the original as
 `merge_output.before_merging_snps_into_mnp.vcf.gz`, and writes `merge_output.mnp_list.tsv`. To convert an existing VCF instead,
@@ -101,7 +106,9 @@ step; it is opt-in.
 
 Pass `--merge_adjacent_snps_into_mnp` to `run_clair3.py`/`run_clair3.sh` to run the step
 automatically after the pipeline finishes. Final-output phasing (`--enable_phasing`) is
-recommended so phased cis heterozygous runs can be merged:
+recommended: it writes phased genotypes and `PS`, so the merge step can combine phased cis
+heterozygous runs. Without it, heterozygous SNPs remain `0/1`, cis/trans cannot be distinguished,
+and only homozygous-alt runs are merged:
 
 ```bash
 run_clair3.sh \
