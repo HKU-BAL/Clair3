@@ -13,7 +13,8 @@ The conversion is only performed when the merge is unambiguous:
 * phased calls that are cis and share the same phase set (``PS``).
 
 Unphased heterozygous calls are ambiguous (cis and trans are indistinguishable),
-so they are left untouched unless ``--force`` is given. ``--force`` still requires
+so they are left untouched unless ``--force_merging_unphased_snps_into_mnp`` is given.
+That option still requires
 all merged records to carry the same GT string.
 
 The script is a representation-only post-processing step: QUAL, GQ, DP, AD and AF
@@ -127,7 +128,7 @@ def can_extend(run, record, max_gap, force):
         return False
 
     if force:
-        # Even with --force we refuse to merge calls with different genotypes;
+        # Even with --force_merging_unphased_snps_into_mnp we refuse to merge calls with different genotypes;
         # a phased trans pair (0|1 vs 1|0) is therefore never merged.
         return record.gt() is not None and record.gt() == first.gt()
 
@@ -419,10 +420,10 @@ def main():
     parser.add_argument("--output_fn", type=str, required=True,
                         help="Output VCF path; a .gz suffix is added if missing")
     parser.add_argument("--max_gap", type=int, default=0, help=argparse.SUPPRESS)
-    parser.add_argument("--min_run", "--min_snps_in_run", dest="min_run", type=int, default=2,
+    parser.add_argument("--min_snps_in_run", dest="min_run", type=int, default=2,
                         help=("Only merge runs with at least this many SNPs (default 2; "
                               "raise it to leave shorter runs unmerged)"))
-    parser.add_argument("--force", "--force_merging_unphased_snps_into_mnp", dest="force",
+    parser.add_argument("--force_merging_unphased_snps_into_mnp", dest="force",
                         action="store_true",
                         help="Also merge unphased/ambiguous calls (same GT required)")
     parser.add_argument("--mapping_fn", type=str, default=None,
@@ -433,7 +434,7 @@ def main():
         sys.exit("[ERROR] --max_gap > 0 is not supported yet; only strictly adjacent "
                  "SNPs can be merged")
     if args.min_run < 2:
-        sys.exit("[ERROR] --min_run must be >= 2")
+        sys.exit("[ERROR] --min_snps_in_run must be >= 2")
 
     plain_output = args.output_fn[:-3] if args.output_fn.endswith(".gz") else args.output_fn
     merged_runs, records_written = merge_vcf(

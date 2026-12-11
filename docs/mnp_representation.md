@@ -56,7 +56,7 @@ python3 ${CLAIR3_PATH}/clair3.py MergeAdjacentSNPsAsMNP \
 
 A **run** is a maximal set of mergeable SNPs on one chromosome that are strictly adjacent and
 share the same genotype class and `FILTER` (and `PS` for phased calls). Runs shorter than
-`--min_snps_in_run` (alias `--min_run`; default 2) are left as individual SNPs.
+`--min_snps_in_run` (default 2) are left as individual SNPs.
 
 A run of SNPs is merged only when the cis/trans ambiguity is resolved:
 
@@ -75,7 +75,7 @@ A run of SNPs is merged only when the cis/trans ambiguity is resolved:
 Only **strictly adjacent** SNPs are merged. A padding mode for SNPs separated by unchanged bases
 is not yet available; it will be added in a future release.
 
-`--force_merging_unphased_snps_into_mnp` (alias `--force`) additionally merges unphased
+`--force_merging_unphased_snps_into_mnp` additionally merges unphased
 heterozygous calls (it asserts that they are cis); the merged record keeps the shared GT string.
 Use it only when you know the calls are on the same haplotype. For example, if two adjacent
 heterozygous SNPs are in trans (`0|1` at one and `1|0` at the other), the flag would merge them
@@ -96,8 +96,8 @@ Optional arguments:
 
 | Option | Meaning |
 |---|---|
-| `--min_snps_in_run N` (alias `--min_run`) | Only merge runs containing at least `N` SNPs (default 2; set to 3 or more to leave 2-SNP runs unmerged). |
-| `--force_merging_unphased_snps_into_mnp` (alias `--force`) | Also merge unphased heterozygous calls (asserts they are cis; the same GT string is still required). |
+| `--min_snps_in_run N` | Only merge runs containing at least `N` SNPs (default 2; set to 3 or more to leave 2-SNP runs unmerged). |
+| `--force_merging_unphased_snps_into_mnp` | Also merge unphased heterozygous calls (asserts they are cis; the same GT string is still required). |
 | `--mapping_fn FILE` | Write a TSV mapping each MNP back to its original SNPs. |
 
 The output is written to `--output_fn` and compressed/indexed with `bgzip`/`tabix`
@@ -107,9 +107,8 @@ step; it is opt-in.
 **Note:** the standalone script and `run_clair3` share the SNP/MNP terminology but expose
 different option sets because they are different interfaces:
 
-- standalone: `--min_snps_in_run` (alias `--min_run`),
-  `--force_merging_unphased_snps_into_mnp` (alias `--force`), and `--mapping_fn`
-  (mapping file optional);
+- standalone: `--min_snps_in_run`, `--force_merging_unphased_snps_into_mnp`, and
+  `--mapping_fn` (mapping file optional);
 - `run_clair3`: `--merge_adjacent_snps_into_mnp` and
   `--force_merging_unphased_snps_into_mnp` (mapping always written; `min_run` fixed at 2).
 
