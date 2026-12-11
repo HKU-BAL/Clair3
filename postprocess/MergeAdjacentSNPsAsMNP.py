@@ -419,10 +419,11 @@ def main():
     parser.add_argument("--output_fn", type=str, required=True,
                         help="Output VCF path; a .gz suffix is added if missing")
     parser.add_argument("--max_gap", type=int, default=0, help=argparse.SUPPRESS)
-    parser.add_argument("--min_run", type=int, default=2,
+    parser.add_argument("--min_run", "--min_snps_in_run", dest="min_run", type=int, default=2,
                         help=("Only merge runs with at least this many SNPs (default 2; "
                               "raise it to leave shorter runs unmerged)"))
-    parser.add_argument("--force", action="store_true",
+    parser.add_argument("--force", "--force_merging_unphased_snps_into_mnp", dest="force",
+                        action="store_true",
                         help="Also merge unphased/ambiguous calls (same GT required)")
     parser.add_argument("--mapping_fn", type=str, default=None,
                         help="Optional TSV mapping from merged MNP back to its SNPs")

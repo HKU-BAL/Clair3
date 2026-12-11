@@ -838,8 +838,8 @@ pypy3 ${CLAIR3_PATH}/clair3.py SwitchZygosityBasedOnSVCalls \
 Given a Clair3 VCF, this module merges runs of adjacent SNPs that lie on the same haplotype
 (haploid calls, homozygous-alt calls, or phased cis calls sharing the same `PS`) into a single
 MNP / delins record — the representation used by ClinVar and by haplotype-based callers such as
-DRAGEN. Unphased heterozygous calls are ambiguous and are left untouched unless `--force` is
-given. QUAL/GQ/DP/AD/AF are set to the minimum over the merged records and `PL` is set to `.`,
+DRAGEN. Unphased heterozygous calls are ambiguous and are left untouched unless
+`--force_merging_unphased_snps_into_mnp` (alias `--force`) is given. QUAL/GQ/DP/AD/AF are set to the minimum over the merged records and `PL` is set to `.`,
 because per-site values cannot be combined into an MNP likelihood; the original positions are
 recorded in `MERGED_SNP_POS`. The output haplotype is unchanged. See
 [MNP representation](docs/mnp_representation.md).
