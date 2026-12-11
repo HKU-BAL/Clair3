@@ -1,7 +1,7 @@
-"""Merge runs of adjacent SNVs into MNP (multi-nucleotide polymorphism) records.
+"""Merge runs of adjacent SNPs into MNP (multi-nucleotide polymorphism) records.
 
 Clair3 calls each candidate position independently, so a substitution that spans
-several adjacent bases on one haplotype is reported as a run of neighbouring SNVs.
+several adjacent bases on one haplotype is reported as a run of neighbouring SNPs.
 Some databases and callers (ClinVar, DRAGEN, ...) use a single MNP / delins record
 instead. This script converts one representation into the other without changing
 the underlying haplotype (issue #407).
@@ -13,7 +13,8 @@ The conversion is only performed when the merge is unambiguous:
 * phased calls that are cis and share the same phase set (``PS``).
 
 Unphased heterozygous calls are ambiguous (cis and trans are indistinguishable),
-so they are left untouched unless ``--force`` is given. ``--force`` still requires
+so they are left untouched unless ``--force_merging_unphased_snps_into_mnp`` is given.
+That option still requires
 all merged records to carry the same GT string.
 
 The script is a representation-only post-processing step: QUAL, GQ, DP, AD and AF
@@ -28,11 +29,11 @@ import shlex
 import subprocess
 import sys
 
-MERGE_INFO_ID = "MERGED_SNV_POS"
-SNV_BASES = set("ACGTN")
+MERGE_INFO_ID = "MERGED_SNP_POS"
+SNP_BASES = set("ACGTN")
 MAP_HEADER = (
     "#MNP_CHROM\tMNP_POS\tMNP_REF\tMNP_ALT\tMNP_GT\t"
-    "SNV_CHROM\tSNV_POS\tSNV_REF\tSNV_ALT\tSNV_QUAL\tSNV_FILTER\n"
+    "SNP_CHROM\tSNP_POS\tSNP_REF\tSNP_ALT\tSNP_QUAL\tSNP_FILTER\n"
 )
 
 
@@ -60,12 +61,12 @@ class Record(object):
             return int(match.group(1))
         return self.pos + len(self.ref) - 1
 
-    def is_mergeable_snv(self):
+    def is_mergeable_snp(self):
         return (
             len(self.ref) == 1
             and len(self.alt) == 1
-            and self.ref.upper() in SNV_BASES
-            and self.alt.upper() in SNV_BASES
+            and self.ref.upper() in SNP_BASES
+            and self.alt.upper() in SNP_BASES
         )
 
     def gt(self):
@@ -121,13 +122,13 @@ def can_extend(run, record, max_gap, force):
         return False
     if record.filt != first.filt:
         return False
-    if not record.is_mergeable_snv():
+    if not record.is_mergeable_snp():
         return False
     if record.pos - last.pos - 1 > max_gap:
         return False
 
     if force:
-        # Even with --force we refuse to merge calls with different genotypes;
+        # Even with --force_merging_unphased_snps_into_mnp we refuse to merge calls with different genotypes;
         # a phased trans pair (0|1 vs 1|0) is therefore never merged.
         return record.gt() is not None and record.gt() == first.gt()
 
@@ -262,10 +263,14 @@ def iter_vcf_lines(path):
 
 
 def merge_vcf(vcf_fn, output_fn, max_gap=0, min_run=2, force=False, mapping_fn=None):
-    """Merge adjacent SNVs in ``vcf_fn`` and write a plain VCF to ``output_fn``.
+    """Merge adjacent SNPs in ``vcf_fn`` and write a plain VCF to ``output_fn``.
 
     Returns (merged_runs, total_records, output_records).
     """
+    if max_gap != 0:
+        raise ValueError(
+            "max_gap > 0 is not supported yet: the merged REF/ALT would omit the "
+            "unchanged bases between the SNPs. Only strictly adjacent SNPs can be merged.")
     header = []
     records_written = 0
     merged_runs = 0
@@ -275,7 +280,8 @@ def merge_vcf(vcf_fn, output_fn, max_gap=0, min_run=2, force=False, mapping_fn=N
         mapping_handle.write(MAP_HEADER)
 
     run = []
-    blocked_until = 0  # 1-based inclusive end of the last non-SNV record
+    blocked_until = 0  # 1-based inclusive end of the last non-SNP record
+    current_chrom = None
 
     with open(output_fn, "w") as out:
         def write_raw(raw):
@@ -327,10 +333,16 @@ def merge_vcf(vcf_fn, output_fn, max_gap=0, min_run=2, force=False, mapping_fn=N
                 records_written += 1
                 continue
             record = Record(fields, line)
-            mergeable = record.is_mergeable_snv() and not multi_sample
+            if record.chrom != current_chrom:
+                # Positions restart on every chromosome; an indel on an
+                # earlier chromosome must not block SNPs here.
+                flush_run()
+                current_chrom = record.chrom
+                blocked_until = 0
+            mergeable = record.is_mergeable_snp() and not multi_sample
 
             if not mergeable:
-                # A record at the same position as a pending SNV must not be
+                # A record at the same position as a pending SNP must not be
                 # merged across (the two representations would overlap).
                 may_merge = not run or record.pos > run[-1].pos
                 flush_run(merge_allowed=may_merge)
@@ -340,7 +352,7 @@ def merge_vcf(vcf_fn, output_fn, max_gap=0, min_run=2, force=False, mapping_fn=N
                 continue
 
             if record.pos <= blocked_until:
-                # Overlaps an earlier non-SNV record (e.g. a long deletion).
+                # Overlaps an earlier non-SNP record (e.g. a long deletion).
                 flush_run()
                 write_raw(line)
                 records_written += 1
@@ -373,7 +385,7 @@ def _prepend_header(path, header):
     tmp_path = path + ".header.tmp"
     info_line = (
         "##INFO=<ID=%s,Number=.,Type=String,Description=\"1-based positions of "
-        "adjacent SNVs merged into this MNP record by MergeAdjacentSNVsAsMNP\">\n"
+        "adjacent SNPs merged into this MNP record by MergeAdjacentSNPsAsMNP\">\n"
         % MERGE_INFO_ID
     )
     has_info_definition = any(line.startswith("##INFO=<ID=%s," % MERGE_INFO_ID)
@@ -402,25 +414,27 @@ def compress_index_vcf(path):
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Merge runs of adjacent SNVs into MNP records (issue #407)")
+        description="Merge runs of adjacent SNPs into MNP records (issue #407)")
     parser.add_argument("--vcf_fn", type=str, required=True,
                         help="Input VCF (.vcf or .vcf.gz)")
     parser.add_argument("--output_fn", type=str, required=True,
                         help="Output VCF path; a .gz suffix is added if missing")
-    parser.add_argument("--max_gap", type=int, default=0,
-                        help="Maximum gap between merged SNVs (0 = strictly adjacent)")
-    parser.add_argument("--min_run", type=int, default=2,
-                        help="Minimum number of SNVs in a merged run")
-    parser.add_argument("--force", action="store_true",
+    parser.add_argument("--max_gap", type=int, default=0, help=argparse.SUPPRESS)
+    parser.add_argument("--min_snps_in_run", dest="min_run", type=int, default=2,
+                        help=("Only merge runs with at least this many SNPs (default 2; "
+                              "raise it to leave shorter runs unmerged)"))
+    parser.add_argument("--force_merging_unphased_snps_into_mnp", dest="force",
+                        action="store_true",
                         help="Also merge unphased/ambiguous calls (same GT required)")
     parser.add_argument("--mapping_fn", type=str, default=None,
-                        help="Optional TSV mapping from merged MNP back to its SNVs")
+                        help="Optional TSV mapping from merged MNP back to its SNPs")
     args = parser.parse_args()
 
-    if args.max_gap < 0:
-        sys.exit("[ERROR] --max_gap must be >= 0")
+    if args.max_gap != 0:
+        sys.exit("[ERROR] --max_gap > 0 is not supported yet; only strictly adjacent "
+                 "SNPs can be merged")
     if args.min_run < 2:
-        sys.exit("[ERROR] --min_run must be >= 2")
+        sys.exit("[ERROR] --min_snps_in_run must be >= 2")
 
     plain_output = args.output_fn[:-3] if args.output_fn.endswith(".gz") else args.output_fn
     merged_runs, records_written = merge_vcf(
