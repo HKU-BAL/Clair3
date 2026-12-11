@@ -110,7 +110,8 @@ different option sets because they are different interfaces:
 - standalone: `--min_snps_in_run`, `--force_merging_unphased_snps_into_mnp`, and
   `--mapping_fn` (mapping file optional);
 - `run_clair3`: `--merge_adjacent_snps_into_mnp` and
-  `--force_merging_unphased_snps_into_mnp` (mapping always written; `min_run` fixed at 2).
+  `--force_merging_unphased_snps_into_mnp` (mapping always written; `--min_snps_in_run`
+  fixed at 2).
 
 ### Running it as part of Clair3
 
