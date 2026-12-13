@@ -808,7 +808,7 @@ pypy3 ${CLAIR3_PATH}/clair3.py SwitchZygosityBasedOnSVCalls \
   --threads 8
 ```
 
-#### Convert consecutive SNPs into MNP
+#### `Convert consecutive SNPs into MNP`
 
 Clair3 calls each candidate position independently. When a substitution spans several adjacent
 bases on one haplotype, it is written as a run of consecutive SNVs, while ClinVar and
@@ -866,7 +866,7 @@ when `--mapping_fn` is given.
 
 ##### Example: HG003 Sample
 
-On the HG003 sample (Clair3 v1.0.11 output, PacBio HiFi 30×, 5,342,447 records, phased with WhatsHap),
+On the HG003 sample (Clair3 output, PacBio HiFi 30×, 5,342,447 records, phased with WhatsHap),
 the safe merge produced **57,833 MNP records**, absorbing **121,595 SNPs**
 and reducing the VCF by 63,762 records. Structural checks confirm that the haplotype is
 identical before and after.
@@ -881,15 +881,6 @@ For ClinVar matching:
 - All 37 received the corresponding ClinVar ID in an annotation test. Merging also removed 689
   per-SNV ClinVar IDs at merged loci (62 replaced by 31 MNP IDs; 627 without an MNP replacement),
   which is why the original VCF is kept for per-SNV use.
-
-Notice:
-
-- This is a representation change, not re-genotyping: `PL` is dropped, and clinical conclusions
-  still need orthogonal validation.
-- MNPs whose internal bases are unchanged (e.g. `CGGG>GGGA`) are not currently reconstructed.
-- HG003 is a healthy sample: the matched ClinVar entries were mostly benign (35/37 benign or
-  likely benign; 1 VUS, 1 conflicting; no pathogenic), so the example demonstrates the matching
-  mechanism rather than clinical yield.
 
 ##### Validation against HPRC2
 
