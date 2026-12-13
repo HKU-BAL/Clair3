@@ -183,6 +183,38 @@ To merge heterozygous runs safely, enable final-output phasing as well
 (`--enable_phasing`, or `--use_whatshap_for_final_output_phasing`); otherwise the final VCF is
 unphased and only homozygous-alt runs are merged.
 
+## Checking MNP alleles against HPRC2
+
+HPRC2 (Human Pangenome Reference Consortium release 2) provides a graph-derived pangenome
+catalog. The pantree VCF contains SNP/DEL/INS/REP/**MNP** classes for 233 samples:
+
+- HPRC2 data release: https://humanpangenome.org/hprc-data-release-2/
+- pantree VCF: https://zenodo.org/records/15374896
+- pantree tool: https://github.com/oclb/pantree
+
+**HG003 is not an HPRC2 sample.** The comparison below is therefore an **allele-presence**
+check in the 233-sample cohort, not a sample-level truth evaluation.
+
+For each HG003 MNP (Clair3 v2.0.6), we asked whether the exact allele
+`(CHROM, POS, REF, ALT)` occurs in the HPRC2 `VT=MNP` set:
+
+| HG003 VCF | MNPs | exact in HPRC2 MNP | split into SNPs | partial member SNPs | no HPRC2 support |
+|---|---|---|---|---|---|
+| v2.0.6 | 54,709 | 27,084 (49.5%) | 400 | 7,616 | 19,609 |
+
+- “No HPRC2 support” does **not** mean false positive. Many unmatched MNPs are supported by
+  GIAB HG003 truth (4,841 with all member SNPs supported) or lie outside the benchmark BED
+  (22,158). Only **461 (~0.84%)** are BED-in, GIAB-unsupported potential false positives.
+- The SNPs that get merged are enriched in difficult regions (38.8% in segmental duplications
+  or simple repeats vs 15.5% for unmerged SNPs) and have lower assessed precision (97.3% vs
+  99.9%), but their recall at merged positions remains high (98.6%).
+- Allele presence is not correctness; absence from a 233-sample catalog is not evidence of a
+  false positive.
+- HPRC2 is a graph-derived catalog; the same locus may be represented as a different variant
+  type (SNP/INDEL/REP), and off-reference records (`REF=.`) are excluded.
+- Matching is exact at the record level; representation-aware tools (`vcfdist`, `hap.py`,
+  `vcfeval`) remain the right choice for accuracy evaluation.
+
 ## Field semantics
 
 Per-site values cannot be combined into an MNP likelihood without re-genotyping, so the merged
