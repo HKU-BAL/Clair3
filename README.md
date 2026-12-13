@@ -516,6 +516,18 @@ For other chemistries and basecaller versions (R10.4.1 E8.2 260 bps, R10.4 E8.1,
 
 The models below are contributed by Clair3 community users and hosted for convenience; see each model's related documents for details and limitations.
 
+| Model | Organism | Chemistry | `--platform` | Licence / archive |
+| --- | --- | --- | :-: | --- |
+| `r1041_e82_400bps_sup_v430_moryzae_finetuned` | *Pyricularia oryzae* (rice blast fungus; haploid, ~42 Mb) | **R9.4.1** (Guppy 3–4) | `ont` | BSD 3-Clause — [doi:10.5281/zenodo.25050397](https://doi.org/10.5281/zenodo.25050397) (TensorFlow for v1, PyTorch for v2) |
+
+> **`moryzae`**: fine-tuned from `r1041_e82_400bps_sup_v430_bacteria_finetuned`, and it
+> inherits `r1041` from that base model — but it was trained and evaluated on **R9.4.1-era
+> reads and is not validated on R10.4.1 data**. Against the chemistry-matched
+> `r941_prom_hac_g360+g422` on a held-out isolate it improves indel F1 to 0.813 from 0.754
+> through precision, with no change in SNP accuracy, and the two are indistinguishable once
+> low-complexity sequence is included. Details, limitations and the label-quality method:
+> [Fine-tuning Clair3 for a haploid fungus](docs/fine-tuning_Clair3_for_a_haploid_fungus.md).
+
 ---
 
 ## Quick Demo
