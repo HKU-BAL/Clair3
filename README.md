@@ -512,6 +512,10 @@ The full ONT [Rerio](https://github.com/nanoporetech/rerio) catalog converted to
 
 For other chemistries and basecaller versions (R10.4.1 E8.2 260 bps, R10.4 E8.1, earlier Guppy `g6xx` / `g5015`, v4.0.0 / v4.2.0), browse the full [model directory](https://www.bio8.cs.hku.hk/clair3/clair3_models_rerio_pytorch/) and pick the one matching your chemistry and basecaller (Dorado / Guppy) version.
 
+### Community-contributed models
+
+The models below are contributed by Clair3 community users and hosted for convenience; see each model's related documents for details and limitations.
+
 ---
 
 ## Quick Demo
