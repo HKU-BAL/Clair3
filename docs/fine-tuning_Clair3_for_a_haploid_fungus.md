@@ -13,6 +13,11 @@ The resulting model is `r1041_e82_400bps_sup_v430_moryzae_finetuned`, archived u
 BSD 3-Clause at **[doi:10.5281/zenodo.25050397](https://doi.org/10.5281/zenodo.25050397)**
 in TensorFlow (trained with v1.0.10) and PyTorch (validated with v2.0.5) formats.
 
+The work is described in full in a preprint: Gorbenko RA, Lagunin AA. Fine-tuning a nanopore
+variant caller for the haploid rice blast fungus *Pyricularia oryzae*: label quality decides
+indel accuracy. *bioRxiv*, 2026, **[doi:10.64898/2026.12.12.773510](https://doi.org/10.64898/2026.12.12.773510)**.
+It is a preprint and has not been peer reviewed.
+
 > **Chemistry.** The model was trained and evaluated on **R9.4.1-era** reads (Guppy 3–4).
 > The name contains `r1041` only because the base model was
 > `r1041_e82_400bps_sup_v430_bacteria_finetuned`. **It is not validated on R10.4.1 data.**
@@ -252,8 +257,7 @@ for validation.
 Note that 95HPH-4 and T3 have no Illumina data: 95HPH-4 is the isolate whose indel labels
 were dropped (Section 2), and T3 is the circular-evaluation caveat.
 
-A manuscript describing the work in full is in preparation; we will link it here once it
-is public.
+The preprint linked at the top of this note describes the work in full.
 
 One practical note on downloads: two of our seven ONT FASTQ files matched the expected
 size exactly but failed the ENA `fastq_md5` check. After a dropped connection the ENA
