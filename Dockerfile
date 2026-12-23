@@ -52,6 +52,7 @@ COPY . /opt/bin
 RUN make PREFIX=${CONDA_PREFIX} PYTHON=${CONDA_PREFIX}/bin/python && \
     cd /opt/bin/preprocess/realign && \
     g++ -std=c++14 -O1 -shared -fPIC -o realigner ssw_cpp.cpp ssw.c realigner.cpp && \
+    nm -D --defined-only realigner | grep -q " T free_memory" && \
     g++ -std=c++11 -shared -fPIC -o debruijn_graph -O3 debruijn_graph.cpp && \
     rm -rf /opt/bin/samtools-* /opt/bin/longphase-*
 
