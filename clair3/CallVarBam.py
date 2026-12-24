@@ -27,10 +27,13 @@ import shared.param_p as param
 
 class InstancesClass(object):
     def __init__(self):
+        self.realign_reads = None
         self.create_tensor = None
         self.call_variant = None
 
     def poll(self):
+        if self.realign_reads is not None:
+            self.realign_reads.poll()
         self.create_tensor.poll()
         self.call_variant.poll()
 
@@ -40,6 +43,11 @@ c = InstancesClass()
 
 def check_return_code(signum, frame):
     c.poll()
+    if c.realign_reads is not None and c.realign_reads.returncode not in (None, 0):
+        c.call_variant.kill()
+        c.create_tensor.kill()
+        sys.exit("RealignReads.py exited with non-zero return code. Exiting...")
+
     if c.create_tensor.returncode != None and c.create_tensor.returncode != 0:
         c.call_variant.kill()
         sys.exit("CreateTensor.py exited with exceptions. Exiting...")
@@ -50,7 +58,8 @@ def check_return_code(signum, frame):
 
     if (
             c.create_tensor.returncode == None or
-            c.call_variant.returncode == None
+            c.call_variant.returncode == None or
+            (c.realign_reads is not None and c.realign_reads.returncode == None)
     ):
         signal.alarm(5)
 
@@ -280,6 +289,17 @@ def Run(args):
         if need_realignment:
             c.realign_reads.stdout.close()
             c.realign_reads.wait()
+        failed = []
+        if need_realignment and c.realign_reads.returncode != 0:
+            failed.append(("RealignReads.py", c.realign_reads.returncode))
+        if c.create_tensor.returncode != 0:
+            failed.append(("CreateTensor.py", c.create_tensor.returncode))
+        if c.call_variant.returncode != 0:
+            failed.append(("CallVariants.py", c.call_variant.returncode))
+        if failed:
+            for name, returncode in failed:
+                print("%s exited with non-zero return code %s" % (name, returncode), file=sys.stderr)
+            sys.exit("Variant calling subprocess failed. Exiting...")
     except KeyboardInterrupt as e:
         print("KeyboardInterrupt received when waiting at CallVarBam, terminating all scripts.", file=sys.stderr)
         try:
