@@ -151,7 +151,7 @@ them as complementary evidence alongside those fields.
     -Oz -o merge_output.no_allele_counts.vcf.gz \
     --write-index \
     merge_output.vcf.gz
-
+  ```
   --write-index requires bcftools >= 1.11; with older versions, run
   tabix -p vcf merge_output.no_allele_counts.vcf.gz afterwards instead. The P/F flags and all
   FORMAT fields are unchanged, so the resulting VCF has the same INFO layout as before these
