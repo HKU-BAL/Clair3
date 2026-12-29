@@ -131,12 +131,12 @@ them as complementary evidence alongside those fields.
 
 ## Validation summary
 
-- Synthetic short-read (Illumina path) and long-read (ONT C path) tests covering SNPs, a
-  heterozygous deletion, a heterozygous insertion, multi-allelic records, `RefCall` rows,
+- We have tested: Synthetic short-read (Illumina path) and long-read (ONT C path) tests covering SNPs, a
+  heterozygous deletion, heterozygous insertion, multi-allelic records, `RefCall` rows,
   `--print_ref_calls`, and `--gvcf`; C and Python paths produced identical tags on the same ONT
   BAM.
-- Full-chromosome HG002 chr22 ONT test (~43x, 92,515 merged records; 245,583 pileup and 77,735
+- HG002 chr22 ONT test (~43x, 92,515 merged records; 245,583 pileup and 77,735
   full-alignment records): baseline vs patched VCFs were identical in every column except `INFO`
-  (which is the baseline `INFO` plus the eight tags); all records carry the eight integer fields;
+  (which is the baseline `INFO` plus the eight new tags); all records carry the eight integer fields;
   random samples of 200 records per VCF matched independent `pysam` base counts on the CRAM
   exactly (600/600).
