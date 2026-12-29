@@ -140,3 +140,19 @@ them as complementary evidence alongside those fields.
   (which is the baseline `INFO` plus the eight new tags); all records carry the eight integer fields;
   random samples of 200 records per VCF matched independent `pysam` base counts on the CRAM
   exactly (600/600).
+
+## Removing the fields from an existing VCF
+
+  The eight fields are additive and follow the VCF specification, so standard downstream tools can ignore them without any change.  If a downstream workflow really needs to remove all eight annotations (both the values and their header lines) from an existing VCF, they can be simply removed with `bcftools annotate`:
+
+  ```bash
+  bcftools annotate \
+    -x INFO/FAU,INFO/FCU,INFO/FGU,INFO/FTU,INFO/RAU,INFO/RCU,INFO/RGU,INFO/RTU \
+    -Oz -o merge_output.no_allele_counts.vcf.gz \
+    --write-index \
+    merge_output.vcf.gz
+
+  --write-index requires bcftools >= 1.11; with older versions, run
+  tabix -p vcf merge_output.no_allele_counts.vcf.gz afterwards instead. The P/F flags and all
+  FORMAT fields are unchanged, so the resulting VCF has the same INFO layout as before these
+  fields were added. The same command works for the pileup, full-alignment, and GVCF outputs.
