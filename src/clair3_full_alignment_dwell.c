@@ -88,6 +88,8 @@ typedef struct Pos_alt_info
     khash_t(KH_COUNTER) * ins_counter;
     khash_t(KH_INT_COUNTER) * del_counter;
     size_t acgt_count[4];
+    size_t acgt_count_forward[4];
+    size_t acgt_count_reverse[4];
     size_t depth;
     // reference-base observations from reads clipped just after this position
     size_t clipped_ref;
@@ -528,7 +530,11 @@ size_t min_mq, size_t min_bq, size_t matrix_depth, size_t max_indel_length, bool
         pos_alt_info[i].depth = 0;
         pos_alt_info[i].clipped_ref = 0;
         for (size_t j = 0; j < 4; j++)
+        {
             pos_alt_info[i].acgt_count[j] = 0;
+            pos_alt_info[i].acgt_count_forward[j] = 0;
+            pos_alt_info[i].acgt_count_reverse[j] = 0;
+        }
 
         for (size_t j = 0; j < no_of_positions; j++)
         {
@@ -777,7 +783,15 @@ size_t min_mq, size_t min_bq, size_t matrix_depth, size_t max_indel_length, bool
                     if (center_pos_index != -1)
                     {
                         char alt_base = seq_nt16_str[pos_info[offset].alt_base];
-                        pos_alt_info[center_pos_index].acgt_count[acgt2num[alt_base - 'A']]++;
+                        int acgt_index = acgt2num[alt_base - 'A'];
+                        pos_alt_info[center_pos_index].acgt_count[acgt_index]++;
+                        if (alt_base == 'A' || alt_base == 'C' || alt_base == 'G' || alt_base == 'T')
+                        {
+                            if (is_reverse_strand)
+                                pos_alt_info[center_pos_index].acgt_count_reverse[acgt_index]++;
+                            else
+                                pos_alt_info[center_pos_index].acgt_count_forward[acgt_index]++;
+                        }
                         pos_alt_info[center_pos_index].depth++;
 
                         // reference base followed only by clipping within min_junction_flank bases
@@ -1194,6 +1208,20 @@ size_t min_mq, size_t min_bq, size_t matrix_depth, size_t max_indel_length, bool
 
         if (ref_count > 0)
             sprintf(alt_info_str + strlen(alt_info_str), "R%c %i ", center_ref_base, ref_count);
+
+        // per-strand A/C/G/T base observations; F/B prefixes avoid the X/I/D/R keys.
+        // These are raw base counts and intentionally include reads removed from DP/AD by
+        // the clipped_ref adjustment above, so sum(tags) can slightly exceed alt_info_depth.
+        if (strlen(alt_info_str) + 160 >= max_alt_length)
+        {
+            while (strlen(alt_info_str) + 160 >= max_alt_length)
+                max_alt_length = max_alt_length << 1;
+            alt_info_str = realloc(alt_info_str, max_alt_length * sizeof(char));
+        }
+        for (int8_t j = 0; j < 4; j++)
+            sprintf(alt_info_str + strlen(alt_info_str), "F%c %zu ", ACGT[j], pos_alt_info[i].acgt_count_forward[j]);
+        for (int8_t j = 0; j < 4; j++)
+            sprintf(alt_info_str + strlen(alt_info_str), "B%c %zu ", ACGT[j], pos_alt_info[i].acgt_count_reverse[j]);
 
         alt_info_p[i] = alt_info_str;
 

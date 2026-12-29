@@ -950,6 +950,13 @@ Clair3 uses **VCF 4.2**. Extra INFO tags distinguish call source:
 - `P` — called by the pileup model.
 - `F` — called by the full-alignment model.
 
+Each emitted record also reports per-strand A/C/G/T base counts at the record position in the input BAM:
+
+- `FAU`, `FCU`, `FGU`, `FTU` — count of A, C, G, T on the forward strand.
+- `RAU`, `RCU`, `RGU`, `RTU` — count of A, C, G, T on the reverse strand.
+
+The counts are raw A/C/G/T base observations from the reads Clair3 used at that position, with forward/reverse defined by the read alignment strand. They do not change calling decisions and are intended for downstream filtering or re-examining RefCall records. Their sum need not equal `DP` or `AD`: `DP` also counts reads with a deletion/gap spanning the position (and ambiguous bases), while the `AD` reference value excludes reads supporting an insertion/deletion at the same site; indel records report counts at the POS anchor base rather than indel-supporting reads split by strand. Pure `<NON_REF>` reference blocks in GVCF output do not carry these fields. See [Allele count INFO fields](docs/allele_count_info.md) for the exact definitions, examples, and rare edge cases.
+
 GVCF output is **GATK-compatible** and passes GATK `ValidateVariants`. Clair3 uses `<NON_REF>` (same as GATK), not DeepVariant's `<*>`. Merge with GLNexus — a caller-specific config is [available for download](http://www.bio8.cs.hku.hk/clair3_trio/config/clair3.yml).
 
 Clair3 calls each candidate position independently, so a substitution spanning several adjacent bases is written as adjacent SNPs. To convert to the MNP/delins representation used by ClinVar and haplotype-based callers, see [MNP representation](docs/mnp_representation.md) (or `--merge_adjacent_snps_into_mnp`).

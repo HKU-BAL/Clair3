@@ -362,7 +362,11 @@ plp_data calculate_clair3_pileup(const char *region, const bam_fset* bam_set, co
         size_t forward_sum = 0;
         size_t reverse_sum = 0;
         size_t all_alt_count = 0;
+        size_t acgt_count_forward[4] = {0, 0, 0, 0};
+        size_t acgt_count_reverse[4] = {0, 0, 0, 0};
         for (size_t i = 0; i < 4; i++) {
+            acgt_count_forward[i] = (size_t)pileup->matrix[major_col + i];
+            acgt_count_reverse[i] = (size_t)pileup->matrix[major_col + i + reverse_pos_start];
             forward_sum += pileup->matrix[major_col + i];
             reverse_sum += pileup->matrix[major_col + i + reverse_pos_start];
             if (i == (size_t)ref_offset_forward) {
@@ -454,6 +458,18 @@ plp_data calculate_clair3_pileup(const char *region, const bam_fset* bam_set, co
             // ref
             if (ref_depth > 0)
                 sprintf(alt_info_str + strlen(alt_info_str), "R%c %i ", ref_base, ref_depth);
+
+            // per-strand A/C/G/T base observations; deletions/N are not counted.
+            // F/B prefixes avoid the X/I/D/R keys used for allele/ref counts.
+            if (strlen(alt_info_str) + 160 >= max_alt_length) {
+                while (strlen(alt_info_str) + 160 >= max_alt_length)
+                    max_alt_length = max_alt_length << 1;
+                alt_info_str = xrealloc(alt_info_str, max_alt_length * sizeof(char), "alt_info_str");
+            }
+            for (size_t i = 0; i < 4; i++)
+                sprintf(alt_info_str + strlen(alt_info_str), "F%c %zu ", plp_bases_clair3[i], acgt_count_forward[i]);
+            for (size_t i = 0; i < 4; i++)
+                sprintf(alt_info_str + strlen(alt_info_str), "B%c %zu ", plp_bases_clair3[i], acgt_count_reverse[i]);
 
             // update the alternative information for current candidates here
             alt_info_p[candidates_num++] = alt_info_str;
