@@ -341,6 +341,8 @@ def generate_tensor(ctg_name, center_pos, sorted_read_name_list, pileup_dict, re
     insert_tuple = []
 
     alt_dict = defaultdict(int)
+    acgt_forward_counts = defaultdict(int)
+    acgt_reverse_counts = defaultdict(int)
     depth, max_del_length = 0, 0
     ref_count = 0
     for base, indel in pileup_dict[center_pos].base_list:
@@ -349,6 +351,11 @@ def generate_tensor(ctg_name, center_pos, sorted_read_name_list, pileup_dict, re
             continue
         depth += 1
         base_upper = base.upper()
+        if base_upper in 'ACGT':
+            if base.isupper():
+                acgt_forward_counts[base_upper] += 1
+            else:
+                acgt_reverse_counts[base_upper] += 1
         if indel != '':
             if indel[0] == '+':
                 alt_dict['+' + base_upper + indel[1:].upper()] += 1
@@ -438,6 +445,11 @@ def generate_tensor(ctg_name, center_pos, sorted_read_name_list, pileup_dict, re
             alt_info.append(['X' + alt_type, str(alt_count)])
     if ref_count > 0:
         alt_info.append(['R' + reference_base, str(ref_count)])
+    # per-strand A/C/G/T base observations; F/B keys are ignored by X/I/D/R consumers
+    for base in 'ACGT':
+        alt_info.append(['F' + base, str(acgt_forward_counts[base])])
+    for base in 'ACGT':
+        alt_info.append(['B' + base, str(acgt_reverse_counts[base])])
 
     alt_info = str(depth) + '-' + ' '.join([' '.join([item[0], str(item[1])]) for item in alt_info])
     tensor_string_list = [" ".join((" ".join(" ".join(str(x) for x in innerlist) for innerlist in outerlist)) for outerlist in tensor)]

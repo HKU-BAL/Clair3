@@ -70,6 +70,8 @@ def generate_tensor(pos, pileup_bases, reference_sequence, reference_start, refe
     base_list = []
     alt_dict = defaultdict(int)
     pileup_dict = defaultdict(int)
+    acgt_forward_counts = defaultdict(int)
+    acgt_reverse_counts = defaultdict(int)
     alt_count = 0
     ins_count = 0
     del_count = 0
@@ -132,6 +134,10 @@ def generate_tensor(pos, pileup_bases, reference_sequence, reference_start, refe
             if key.upper() in 'ACGT':
                 pileup_dict[key.upper()] += count
                 depth += count
+                if key.isupper():
+                    acgt_forward_counts[key.upper()] += count
+                else:
+                    acgt_reverse_counts[key.upper()] += count
                 if key.upper() != reference_base:
                     alt_dict['X' + key.upper()] += count
                     alt_count += count
@@ -144,6 +150,10 @@ def generate_tensor(pos, pileup_bases, reference_sequence, reference_start, refe
     ref_count = max(0, depth - del_count - ins_count - alt_count)
     if ref_count > 0:
         alt_dict['R' + reference_base] += ref_count
+    # per-strand A/C/G/T base observations; F/B keys are ignored by X/I/D/R consumers
+    for base in 'ACGT':
+        alt_dict['F' + base] = acgt_forward_counts[base]
+        alt_dict['B' + base] = acgt_reverse_counts[base]
 
     pileup_tensor[BASE2INDEX['I1']] = max_ins_0
     pileup_tensor[BASE2INDEX['i1']] = max_ins_1

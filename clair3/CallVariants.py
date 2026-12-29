@@ -1228,6 +1228,15 @@ def output_with(
         return alt_type_list, ref_count
 
     alt_type_list, ref_count = decode_alt_info(alt_info_dict, ref_base=reference_base)
+
+    # per-strand A/C/G/T base observations at this position; 'F'/'B' tokens avoid
+    # the X/I/D/R prefixes used by allele/ref counts in alt_info. These are raw base
+    # counts and can differ from DP/AD (see docs/allele_count_info.md).
+    forward_strand_counts = [int(alt_info_dict.get('F' + base, 0)) for base in 'ACGT']
+    reverse_strand_counts = [int(alt_info_dict.get('B' + base, 0)) for base in 'ACGT']
+    strand_information_string = "FAU={};FCU={};FGU={};FTU={};RAU={};RCU={};RGU={};RTU={}".format(
+        *(forward_strand_counts + reverse_strand_counts))
+
     supported_reads_count = 0
     alt_list_count = []
 
@@ -1350,6 +1359,7 @@ def output_with(
             "Normal output" if not is_reference else "Reference"
         )
     else:
+        information_string = information_string + ';' + strand_information_string
         # allele depth
         ad_alt = ',' + ','.join([str(item) for item in alt_list_count])
         allele_depth = str(ref_count) + (ad_alt if len(alt_list_count) else "")

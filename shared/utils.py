@@ -276,6 +276,14 @@ def get_header(reference_file_path=None, cmd_fn=None, sample_name="SAMPLE", vers
             ##FILTER=<ID=RefCall,Description="Reference call">
             ##INFO=<ID=P,Number=0,Type=Flag,Description="Result from pileup calling">
             ##INFO=<ID=F,Number=0,Type=Flag,Description="Result from full-alignment calling">
+            ##INFO=<ID=FAU,Number=1,Type=Integer,Description="Count of A in forward strand among A/C/G/T base observations at this position in the input BAM">
+            ##INFO=<ID=FCU,Number=1,Type=Integer,Description="Count of C in forward strand among A/C/G/T base observations at this position in the input BAM">
+            ##INFO=<ID=FGU,Number=1,Type=Integer,Description="Count of G in forward strand among A/C/G/T base observations at this position in the input BAM">
+            ##INFO=<ID=FTU,Number=1,Type=Integer,Description="Count of T in forward strand among A/C/G/T base observations at this position in the input BAM">
+            ##INFO=<ID=RAU,Number=1,Type=Integer,Description="Count of A in reverse strand among A/C/G/T base observations at this position in the input BAM">
+            ##INFO=<ID=RCU,Number=1,Type=Integer,Description="Count of C in reverse strand among A/C/G/T base observations at this position in the input BAM">
+            ##INFO=<ID=RGU,Number=1,Type=Integer,Description="Count of G in reverse strand among A/C/G/T base observations at this position in the input BAM">
+            ##INFO=<ID=RTU,Number=1,Type=Integer,Description="Count of T in reverse strand among A/C/G/T base observations at this position in the input BAM">
             ##ALT=<ID=NON_REF,Description="Represents any possible alternative allele at this location">
             ##INFO=<ID=END,Number=1,Type=Integer,Description="End position (for use with symbolic alleles)">
             ##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">
@@ -296,6 +304,14 @@ def get_header(reference_file_path=None, cmd_fn=None, sample_name="SAMPLE", vers
             ##FILTER=<ID=RefCall,Description="Reference call">
             ##INFO=<ID=P,Number=0,Type=Flag,Description="Result from pileup calling">
             ##INFO=<ID=F,Number=0,Type=Flag,Description="Result from full-alignment calling">
+            ##INFO=<ID=FAU,Number=1,Type=Integer,Description="Count of A in forward strand among A/C/G/T base observations at this position in the input BAM">
+            ##INFO=<ID=FCU,Number=1,Type=Integer,Description="Count of C in forward strand among A/C/G/T base observations at this position in the input BAM">
+            ##INFO=<ID=FGU,Number=1,Type=Integer,Description="Count of G in forward strand among A/C/G/T base observations at this position in the input BAM">
+            ##INFO=<ID=FTU,Number=1,Type=Integer,Description="Count of T in forward strand among A/C/G/T base observations at this position in the input BAM">
+            ##INFO=<ID=RAU,Number=1,Type=Integer,Description="Count of A in reverse strand among A/C/G/T base observations at this position in the input BAM">
+            ##INFO=<ID=RCU,Number=1,Type=Integer,Description="Count of C in reverse strand among A/C/G/T base observations at this position in the input BAM">
+            ##INFO=<ID=RGU,Number=1,Type=Integer,Description="Count of G in reverse strand among A/C/G/T base observations at this position in the input BAM">
+            ##INFO=<ID=RTU,Number=1,Type=Integer,Description="Count of T in reverse strand among A/C/G/T base observations at this position in the input BAM">
             ##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">
             ##FORMAT=<ID=GQ,Number=1,Type=Integer,Description="Genotype Quality">
             ##FORMAT=<ID=DP,Number=1,Type=Integer,Description="Approximate read depth (reads 1. with MQ below 5 or an user-specified threshold, or 2. selected by 'samtools view -F 2316', are filtered)">
