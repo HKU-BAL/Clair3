@@ -25,6 +25,10 @@ both ends of chrX/chrY that are homologous to each other and recombine during me
 are in fact diploid. When this BED is provided, haploid mode will NOT be applied to sites on chrX/chrY inside these intervals. 
 This is only meaningful when `--gender male` is set.
 
+Note the coordinate convention: BED intervals are 0-based and half-open, while VCF positions are
+1-based. A BED interval `chrX 10 20` therefore covers 1-based positions 11 through 20; positions
+10 and 21 remain haploid for `--gender male` (see issue #505).
+
 **Note**: PAR coordinates differ between reference builds. Please use the BED file that matches
 your reference:
 

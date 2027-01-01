@@ -9,7 +9,7 @@ logging.basicConfig(format='%(message)s', level=logging.INFO)
 from argparse import ArgumentParser, SUPPRESS
 from shared.utils import subprocess_popen, str2bool, log_error, log_warning
 import shared.param_f as param
-from shared.interval_tree import bed_tree_from, is_region_in
+from shared.interval_tree import bed_tree_from, is_region_in, is_position_in_bed
 from preprocess.utils import gvcfGenerator
 
 
@@ -67,6 +67,9 @@ def haploid_mode_decider(args):
     Precedence: global --haploid_precise / --haploid_sensitive first (unchanged
     behavior), then --gender male which applies 'precise' to sex chromosomes only,
     except inside PAR regions (where the site stays diploid).
+
+    `pos` is a 1-based VCF position; PAR BED intervals are 0-based half-open, so
+    the lookup goes through is_position_in_bed() (issue #505).
     """
     global_precise = args.haploid_precise
     global_sensitive = args.haploid_sensitive
@@ -82,7 +85,7 @@ def haploid_mode_decider(args):
         if global_sensitive:
             return 'sensitive'
         if gender == 'male' and contig in SEX_CHROMOSOMES:
-            if par_tree and is_region_in(par_tree, contig, pos):
+            if par_tree and is_position_in_bed(par_tree, contig, pos):
                 return None  # PAR region: keep diploid
             return 'precise'
         return None
