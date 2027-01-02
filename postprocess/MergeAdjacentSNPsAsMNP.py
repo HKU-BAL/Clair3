@@ -359,6 +359,14 @@ def merge_vcf(vcf_fn, output_fn, max_gap=0, min_run=2, force=False, mapping_fn=N
                 continue
 
             if run and can_extend(run, record, max_gap, force):
+                if record.pos <= run[-1].pos:
+                    # Two SNPs at one position are alternative alleles, not
+                    # neighbours. Which of them belongs to the run is unknown.
+                    flush_run(merge_allowed=False)
+                    write_raw(line)
+                    records_written += 1
+                    blocked_until = max(blocked_until, record.pos)
+                    continue
                 run.append(record)
             else:
                 flush_run()
