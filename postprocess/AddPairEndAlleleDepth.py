@@ -247,7 +247,7 @@ def get_base_list(columns):
 def update_header(header):
     header = header.rstrip().split("\n")
     header.insert(-1,
-                  '##FORMAT=<ID=PEAD,Number=1,Type=Integer,Description="Allelic depths for the alt alleles after removing same pair-end reads in the order listed"')
+                  '##FORMAT=<ID=PEAD,Number=1,Type=Integer,Description="Allelic depths for the alt alleles after removing same pair-end reads in the order listed">')
     return '\n'.join(header) + '\n'
 
 
