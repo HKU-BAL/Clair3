@@ -394,13 +394,13 @@ def Run(args):
                 sv_qual = get_sv_qual(sv_input_variant_dict, sv_bed_tree, contig, ctg_name, int(pos))
                 if sv_qual is None:
                     print("SV QUAL not found, skip switching QUAL!", file=sys.stderr)
-                    continue
-                columns = row_str.rstrip().split('\t')
-                clair3_qual = columns[5]
-                columns[5] = str(sv_qual)
-                columns[7] += ';' + "SVBASEDHET"
-                columns[7] += ';' + "ORG_CLAIR3_SCORE=" + str(clair3_qual)
-                row_str = '\t'.join(columns)
+                else:
+                    columns = row_str.rstrip().split('\t')
+                    clair3_qual = columns[5]
+                    columns[5] = str(sv_qual)
+                    columns[7] += ';' + "SVBASEDHET"
+                    columns[7] += ';' + "ORG_CLAIR3_SCORE=" + str(clair3_qual)
+                    row_str = '\t'.join(columns)
 
         vcf_writer.vcf_writer.write(row_str + '\n')
 
