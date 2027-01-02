@@ -142,6 +142,17 @@ class MergeAdjacentSNPsAsMNPTest(unittest.TestCase):
         self.assertEqual(records[0][3], "AC")
         self.assertEqual(records[0][9].split(":")[0], "0/1")
 
+    def test_snps_at_the_same_position_are_not_merged(self):
+        for force, gt in ((True, "0/1"), (False, "1/1")):
+            with self.subTest(force=force, gt=gt):
+                merged, records = self.merge([
+                    var_line(100, "A", "C", gt),
+                    var_line(100, "A", "T", gt),
+                ], force=force)
+                self.assertEqual(merged, 0)
+                self.assertEqual([(r[1], r[3], r[4]) for r in records],
+                                 [("100", "A", "C"), ("100", "A", "T")])
+
     def test_force_requires_the_same_gt(self):
         merged, records = self.merge([
             var_line(100, "A", "G", "0/1"),
